@@ -5,13 +5,13 @@ from typing import NoReturn
 from temporalio.client import Client
 from temporalio.worker import Worker
 
-from src.approval_workflow import ApprovalWorkflow
+from src.workflow import DocumentApprovalWorkflow
 from src.activities import record_approval_decision
 
 
 async def main() -> NoReturn:
     if "--check" in sys.argv:
-        print("ApprovalWorkflow")
+        print("DocumentApprovalWorkflow")
         print("record_approval_decision")
         sys.exit(0)
 
@@ -19,7 +19,7 @@ async def main() -> NoReturn:
     worker: Worker = Worker(
         client,
         task_queue="doc-approval",
-        workflows=[ApprovalWorkflow],
+        workflows=[DocumentApprovalWorkflow],
         activities=[record_approval_decision],
     )
     await worker.run()
