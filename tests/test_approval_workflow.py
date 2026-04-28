@@ -3,7 +3,7 @@ from datetime import timedelta
 from temporalio.testing import WorkflowEnvironment
 from temporalio.client import Client
 
-from src.approval_workflow import ApprovalWorkflow
+from src.workflow import DocumentApprovalWorkflow
 from src.models import ApprovalDecision, DecisionType, ReviewerInput, SubmissionInput
 from src.activities import record_approval_decision
 
@@ -23,14 +23,14 @@ async def test_approval_workflow_signal_within_timeout_returns_approved():
             )
 
             handle = await client.start_workflow(
-                ApprovalWorkflow.run,
+                DocumentApprovalWorkflow.run,
                 submission,
                 id="test-workflow-1",
                 task_queue="test",
             )
 
             await handle.signal(
-                ApprovalWorkflow.submit_review,
+                DocumentApprovalWorkflow.submit_review,
                 ReviewerInput(
                     decision=DecisionType.APPROVED,
                     reviewer="bob@example.com",
@@ -59,7 +59,7 @@ async def test_approval_workflow_timeout_returns_escalated():
             )
 
             handle = await client.start_workflow(
-                ApprovalWorkflow.run,
+                DocumentApprovalWorkflow.run,
                 submission,
                 id="test-workflow-2",
                 task_queue="test",
