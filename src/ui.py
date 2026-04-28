@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse
 from temporalio.client import Client
 
 from src.models import DecisionType, ReviewerInput, SubmissionInput
-from src.workflow import DocumentApprovalWorkflow
+from src.doc_approval.workflow import DocumentApprovalWorkflow
 
 app = FastAPI()
 
