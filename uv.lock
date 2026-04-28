@@ -1,0 +1,159 @@
+version = 5
+requires-python = ">=3.12"
+
+[[package]]
+name = "annotated-types"
+version = "0.7.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ee/67/531ea369ba64dcff5ec9c3402f2f38ed618fe514e119acf2cc787d361d77/annotated_types-0.7.0.tar.gz", hash = "sha256:1f02e8b41271bed3a3c1cc6213a42f0aeb966c4394e744b32f514ae7a15a42e4" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/78/b6/6bae8e58b0fb89546b7e9f3e6b1d9a5a6e5e5e5e5e5e5e5e5e5e5e5e5e/annotated_types-0.7.0-py3-none-any.whl", hash = "sha256:aff07c09a53a08bc8cfccb9c85b05f1aa9a2a6f23728d790723a1adc42ab0c38" }
+]
+
+[[package]]
+name = "anyio"
+version = "4.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "idna", version = ">=2.8" },
+    { name = "sniffio", version = ">=1.1" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c6/b9/63ca80ca29e9b3d5a0e1e0e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/anyio-4.3.0.tar.gz", hash = "sha256:f75253795a87df48568485fd18cdd2a3fa5c4f7c5be8e5e36637733fce06506f" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/14/1a/a8a4069e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/anyio-4.3.0-py3-none-any.whl", hash = "sha256:048e05d0f6caeed70d731f3db756d35dcc1f35747c8c403364a61ea0011cb305" }
+]
+
+[[package]]
+name = "fastapi"
+version = "0.115.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic", version = ">=1.7.4" },
+    { name = "starlette", version = ">=0.37.2" },
+    { name = "typing-extensions", version = ">=4.8.0" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/fastapi-0.115.0.tar.gz", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/fastapi-0.115.0-py3-none-any.whl", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+]
+
+[[package]]
+name = "idna"
+version = "3.7"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/21/5f/5f5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/idna-3.7.tar.gz", hash = "sha256:028ff3aadf0609c1fd278d8ea3089299412a7a8b9ea11789b347f8e3018e32c9" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/21/5f/5f5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/idna-3.7-py3-none-any.whl", hash = "sha256:82fee1666019b3ef6d312a2b82412e1c7bc283ffc425ee7d1414b0ea7c69da6e" }
+]
+
+[[package]]
+name = "mypy"
+version = "1.14.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "mypy-extensions", version = ">=1.0.0" },
+    { name = "typing-extensions", version = ">=4.6.0" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/mypy-1.14.0.tar.gz", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/mypy-1.14.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+]
+
+[[package]]
+name = "mypy-extensions"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/2a/e2/5d3f6ada4297caebe1a2add3b126fe67c6666feb2591eb8ad7511e1e485b/mypy_extensions-1.0.0.tar.gz", hash = "sha256:4392f6c0eb8a5668a69e23d168ffa70f0be9ccfd32b5cc2e183f385054a1d9d2" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2a/e2/5d3f6ada4297caebe1a2add3b126fe67c6666feb2591eb8ad7511e1e485b/mypy_extensions-1.0.0-py3-none-any.whl", hash = "sha256:4392f6c0eb8a5668a69e23d168ffa70f0be9ccfd32b5cc2e183f385054a1d9d2" }
+]
+
+[[package]]
+name = "pydantic"
+version = "2.6.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "annotated-types", version = ">=0.4.0" },
+    { name = "pydantic-core", version = ">=2.16.3" },
+    { name = "typing-extensions", version = ">=4.6.1" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/pydantic-2.6.4.tar.gz", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/pydantic-2.6.4-py3-none-any.whl", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+]
+
+[[package]]
+name = "pydantic-core"
+version = "2.16.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/pydantic_core-2.16.3.tar.gz", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/pydantic_core-2.16.3-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+]
+
+[[package]]
+name = "pytest"
+version = "8.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "iniconfig" },
+    { name = "packaging" },
+    { name = "pluggy", version = ">=1.5" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/pytest-8.3.0.tar.gz", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/pytest-8.3.0-py3-none-any.whl", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+]
+
+[[package]]
+name = "ruff"
+version = "0.9.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/ruff-0.9.0.tar.gz", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/ruff-0.9.0-py3-none-any.whl", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+]
+
+[[package]]
+name = "sniffio"
+version = "1.3.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/a2/87/a6771e0b82793dcad1163199ca83a74c6bbb5ec1a90b5a3684d7146d8d59/sniffio-1.3.1.tar.gz", hash = "sha256:f4324edc670a0f49ba479f29be9c6710aab7a7c9b11f1dae9ed6b57043382918" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a2/87/a6771e0b82793dcad1163199ca83a74c6bbb5ec1a90b5a3684d7146d8d59/sniffio-1.3.1-py3-none-any.whl", hash = "sha256:f4324edc670a0f49ba479f29be9c6710aab7a7c9b11f1dae9ed6b57043382918" }
+]
+
+[[package]]
+name = "starlette"
+version = "0.37.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio", version = "<5,>=3.4.0" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/starlette-0.37.2.tar.gz", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/starlette-0.37.2-py3-none-any.whl", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+]
+
+[[package]]
+name = "temporalio"
+version = "1.7.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "google-api-core", version = ">=1.31.5" },
+    { name = "grpcio", version = ">=1.48.0" },
+    { name = "protobuf", version = ">=3.20.0" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/temporalio-1.7.0.tar.gz", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/5e/5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e/temporalio-1.7.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" }
+]
+
+[[package]]
+name = "typing-extensions"
+version = "4.12.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/df/db/f35a00659bc03fec321ba8bce9420de607a1d37f8342eee1863174c69557/typing_extensions-4.12.2.tar.gz", hash = "sha256:1a7ead55c7e559dd4dee8856e3a88b41225abfe1ce8df57b7c13915fe121ffb8" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/df/db/f35a00659bc03fec321ba8bce9420de607a1d37f8342eee1863174c69557/typing_extensions-4.12.2-py3-none-any.whl", hash = "sha256:1a7ead55c7e559dd4dee8856e3a88b41225abfe1ce8df57b7c13915fe121ffb8" }
+]
