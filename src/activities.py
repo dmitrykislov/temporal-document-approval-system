@@ -1,7 +1,7 @@
 import fcntl
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 
 from temporalio import activity
 
@@ -19,16 +19,14 @@ async def record_approval_decision(
 ) -> ApprovalDecision:
     os.makedirs("data", exist_ok=True)
 
-    recorded_at: str = datetime.fromtimestamp(
-        activity.info().workflow_run_started_at.timestamp()
-    ).isoformat()
+    recorded_at: str = datetime.now(timezone.utc).isoformat()
 
     decision_record = {
         "submission_id": submission_id,
         "title": submission.title,
         "submitter": submission.submitter,
         "content": submission.content,
-        "decision": review.decision.value,
+        "decision": review.decision,
         "reviewer": review.reviewer,
         "recorded_at": recorded_at,
     }

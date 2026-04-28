@@ -20,13 +20,13 @@ class SubmissionInput:
 
 @dataclass(frozen=True)
 class ReviewerInput:
-    decision: DecisionType
-    reviewer: str
+    decision: str
+    reviewer: Optional[str]
 
 
 @dataclass(frozen=True)
 class ApprovalDecision:
     submission_id: str
-    decision: DecisionType
+    decision: str
     reviewer: Optional[str]
     recorded_at: str

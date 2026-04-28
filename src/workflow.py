@@ -1,8 +1,8 @@
+import asyncio
 from datetime import timedelta
 from typing import Optional
 
 from temporalio import workflow
-from temporalio.exceptions import ApplicationError
 
 from src.activities import record_approval_decision
 from src.models import (
@@ -27,18 +27,16 @@ class DocumentApprovalWorkflow:
                 lambda: self.review is not None,
                 timeout=timedelta(minutes=30),
             )
-            review: ReviewerInput = self.review
-        except ApplicationError:
+            review: ReviewerInput = self.review  # type: ignore[assignment]
+        except asyncio.TimeoutError:
             review = ReviewerInput(
-                decision=DecisionType.ESCALATED,
+                decision=DecisionType.ESCALATED.value,
                 reviewer=None,
             )
 
         decision = await workflow.execute_activity(
             record_approval_decision,
-            submission_input,
-            review,
-            submission_id,
+            args=[submission_input, review, submission_id],
             start_to_close_timeout=timedelta(seconds=30),
         )
 
