@@ -1,10 +1,11 @@
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse
 from html import escape
+from typing import Optional
+
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
 from temporalio.client import Client
 
-from src.models import SubmissionInput, ReviewerInput, DecisionType
-from src.doc_approval.workflow import DocumentApprovalWorkflow
+from src.models import DecisionType, ReviewerInput, SubmissionInput
 
 app = FastAPI()
 
@@ -14,110 +15,96 @@ async def get_client() -> Client:
 
 
 @app.get("/", response_class=HTMLResponse)
-async def get_root() -> str:
+async def root() -> str:
     client = await get_client()
-    pending_ids = []
-    async for workflow in client.list_workflows(
-        "WorkflowType = 'DocumentApprovalWorkflow' AND ExecutionStatus = 'RUNNING'"
-    ):
-        pending_ids.append(workflow.id)
+    workflows = []
+    async for wf in client.list_workflows("WorkflowType = 'DocumentApprovalWorkflow'"):
+        workflows.append(wf.id)
 
-    pending_html = ""
-    for wf_id in pending_ids:
+    workflow_rows = ""
+    for wf_id in workflows:
         escaped_id = escape(wf_id)
-        pending_html += f'<li>{escaped_id}</li>'
+        workflow_rows += f'<tr><td>{escaped_id}</td><td><button onclick="reviewWorkflow(\'{escaped_id}\')">Review</button></td></tr>'
 
-    html_content = f"""
+    return f"""
     <!DOCTYPE html>
     <html>
     <head>
         <title>Document Approval System</title>
         <style>
             body {{ font-family: Arial, sans-serif; margin: 20px; }}
-            .section {{ margin-bottom: 30px; }}
-            button {{ padding: 10px 20px; background-color: #007bff; color: white; border: none; cursor: pointer; }}
-            button:hover {{ background-color: #0056b3; }}
-            input {{ padding: 8px; margin: 5px 0; width: 300px; }}
-            ul {{ list-style-type: none; padding: 0; }}
-            li {{ padding: 8px; background-color: #f0f0f0; margin: 5px 0; }}
+            table {{ border-collapse: collapse; width: 100%; }}
+            th, td {{ border: 1px solid #ddd; padding: 8px; text-align: left; }}
+            th {{ background-color: #f2f2f2; }}
+            button {{ padding: 5px 10px; cursor: pointer; }}
         </style>
     </head>
     <body>
         <h1>Document Approval System</h1>
-        <div class='section'>
-            <h2>Pending Submissions</h2>
-            <ul>
-                {pending_html}
-            </ul>
-        </div>
-        <div class='section'>
-            <h2>Submit Document</h2>
-            <form id='submitForm'>
-                <div>
-                    <label>Title:</label><br>
-                    <input type='text' id='title' name='title' required>
-                </div>
-                <div>
-                    <label>Submitter:</label><br>
-                    <input type='email' id='submitter' name='submitter' required>
-                </div>
-                <div>
-                    <label>Content:</label><br>
-                    <textarea id='content' name='content' rows='5' cols='40' required></textarea>
-                </div>
-                <button type='submit'>Submit Document</button>
-            </form>
-        </div>
+        <h2>Submit Document</h2>
+        <form id="submitForm">
+            <label>Title: <input type="text" name="title" required></label><br>
+            <label>Submitter: <input type="email" name="submitter" required></label><br>
+            <label>Content: <textarea name="content" required></textarea></label><br>
+            <button type="submit">Submit</button>
+        </form>
+        <h2>Pending Approvals</h2>
+        <table>
+            <tr><th>Workflow ID</th><th>Action</th></tr>
+            {workflow_rows}
+        </table>
         <script>
             document.getElementById('submitForm').addEventListener('submit', async (e) => {{
                 e.preventDefault();
-                const data = {{
-                    title: document.getElementById('title').value,
-                    submitter: document.getElementById('submitter').value,
-                    content: document.getElementById('content').value,
-                }};
+                const formData = new FormData(e.target);
                 const response = await fetch('/submissions', {{
                     method: 'POST',
                     headers: {{'Content-Type': 'application/json'}},
-                    body: JSON.stringify(data),
+                    body: JSON.stringify(Object.fromEntries(formData))
                 }});
-                const result = await response.json();
-                alert('Workflow started: ' + result.workflow_id);
+                const data = await response.json();
+                alert('Workflow started: ' + data.workflow_id);
                 location.reload();
             }});
+            function reviewWorkflow(wfId) {{
+                const decision = prompt('Decision (APPROVED/REJECTED/ESCALATED):', 'APPROVED');
+                if (decision) {{
+                    fetch(`/review/${{wfId}}`, {{
+                        method: 'POST',
+                        headers: {{'Content-Type': 'application/json'}},
+                        body: JSON.stringify({{ decision, reviewer: 'reviewer@example.com' }})
+                    }}).then(() => location.reload());
+                }}
+            }}
         </script>
     </body>
     </html>
     """
-    return html_content
 
 
 @app.get("/pending")
-async def get_pending() -> JSONResponse:
+async def get_pending() -> dict:
     client = await get_client()
-    pending_ids = []
-    async for workflow in client.list_workflows(
-        "WorkflowType = 'DocumentApprovalWorkflow' AND ExecutionStatus = 'RUNNING'"
-    ):
-        pending_ids.append(workflow.id)
-    return JSONResponse({"pending": pending_ids})
+    pending = []
+    async for wf in client.list_workflows("WorkflowType = 'DocumentApprovalWorkflow'"):
+        pending.append(wf.id)
+    return {"pending": pending}
 
 
 @app.post("/submissions")
-async def post_submission(submission: SubmissionInput) -> JSONResponse:
+async def post_submission(submission: SubmissionInput) -> dict:
     client = await get_client()
     handle = await client.start_workflow(
-        DocumentApprovalWorkflow.run,
+        "DocumentApprovalWorkflow",
         submission,
-        id=None,
         task_queue="doc-approval",
     )
-    return JSONResponse({"workflow_id": handle.id})
+    return {"workflow_id": handle.id}
 
 
-@app.post("/review/{wf}")
-async def post_review(wf: str, review: ReviewerInput) -> JSONResponse:
+@app.post("/review/{wf_id}")
+async def post_review(wf_id: str, review: ReviewerInput) -> dict:
     client = await get_client()
-    handle = client.get_workflow_handle(wf)
-    await handle.signal(DocumentApprovalWorkflow.submit_review, review)
-    return JSONResponse({"status": "review_submitted"})
+    handle = client.get_workflow_handle(wf_id)
+    await handle.signal("submit_review", review)
+    return {"status": "review_submitted"}
