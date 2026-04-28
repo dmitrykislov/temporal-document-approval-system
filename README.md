@@ -5,68 +5,107 @@ A human-in-the-loop document approval system using Temporal and FastAPI.
 ## Architecture
 
 ```
-┌─────────────┐
-│   FastAPI   │  (UI: submit docs, review decisions)
-│     UI      │
-└──────┬──────┘
-       │ HTTP
-       ▼
-┌─────────────────────────────────────┐
-│   Temporal Workflow Orchestration    │
-├─────────────────────────────────────┤
-│ ApprovalWorkflow                    │
-│  • Waits for signal (30m timeout)   │
-│  • Escalates if timeout             │
-│  • Executes record_approval_decision│
-└──────┬──────────────────────────────┘
-       │ Activity
-       ▼
-┌─────────────────────────────────────┐
-│   Activity: record_approval_decision │
-│   (Persists decision to data/       │
-│    decisions.jsonl)                 │
-└─────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│                     Temporal Server                           │
+│                  (localhost:7233)                            │
+│  ┌────────────────────────────────────────────────────────┐  │
+│  │  Task Queue: doc-approval                              │  │
+│  │  ┌──────────────────────────────────────────────────┐  │  │
+│  │  │  DocumentApprovalWorkflow                        │  │  │
+│  │  │  • Waits for ReviewerInput signal (30m timeout)  │  │  │
+│  │  │  • Escalates if timeout                          │  │  │
+│  │  │  • Executes record_approval_decision activity    │  │  │
+│  │  └──────────────────────────────────────────────────┘  │  │
+│  │  ┌──────────────────────────────────────────────────┐  │  │
+│  │  │  Activity: record_approval_decision              │  │  │
+│  │  │  (Persists decision to data/decisions.jsonl)     │  │  │
+│  │  └──────────────────────────────────────────────────┘  │  │
+│  └────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────┘
+         ▲                                          │
+         │ Signal: submit_review(ReviewerInput)     │
+         │                                          │ Activity result
+         │                                          ▼
+┌──────────────────────────────────────────────────────────────┐
+│                    FastAPI UI                                 │
+│                  (localhost:8090)                            │
+│  GET  /              → HTML form + pending submissions list   │
+│  POST /submissions   → Start workflow with SubmissionInput    │
+│  POST /review/{id}   → Send ReviewerInput signal to workflow  │
+└──────────────────────────────────────────────────────────────┘
 
-┌─────────────────────────────────────┐
-│   Worker (Task Queue: doc-approval) │
-│   Registers workflow & activities   │
-└─────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│                    Worker Process                             │
+│  Connects to Temporal server, registers workflow & activities │
+│  Executes tasks from doc-approval queue                       │
+└──────────────────────────────────────────────────────────────┘
 ```
 
 ## Setup & Run
+
+### Prerequisites
+- Python 3.12+
+- Temporal CLI installed (https://docs.temporal.io/cli/)
+
+### Step-by-Step Instructions
 
 1. **Install dependencies:**
    ```bash
    uv sync
    ```
 
-2. **Start Temporal Server:**
+2. **Start Temporal Server (Terminal 1):**
    ```bash
    temporal server start-dev
    ```
+   Temporal UI will be available at http://localhost:8233
 
-3. **Start Worker (new terminal):**
+3. **Start Worker (Terminal 2):**
    ```bash
-   python -m src.worker
+   python -m src.doc_approval.worker
    ```
+   The worker will connect to localhost:7233 and register the workflow and activities.
 
-4. **Start UI (new terminal):**
+4. **Start FastAPI UI (Terminal 3):**
    ```bash
-   uvicorn src.ui:app --reload
+   uvicorn src.ui:app --port 8090
    ```
-   Open http://localhost:8000
+   Open http://localhost:8090 in your browser.
 
 ## Human-in-the-Loop (HITL)
 
-The workflow waits for a reviewer signal via the UI. Reviewers submit approval/rejection decisions, which trigger the `submit_review` signal. If no decision arrives within 30 minutes, the workflow automatically escalates the submission. Decisions are persisted to `data/decisions.jsonl` for audit.
+The workflow implements a human-in-the-loop approval process where a human reviewer must explicitly approve, reject, or escalate a document submission. The workflow waits for a reviewer signal sent via the UI. If no decision arrives within 30 minutes, the workflow automatically escalates the submission. Decisions are persisted to `data/decisions.jsonl` for audit.
 
 ### Signal Flow
 
-1. **UI submits document** → POST `/submissions` starts a new workflow with a UUID
-2. **Workflow waits** → `DocumentApprovalWorkflow.run()` calls `workflow.wait_condition()` for 30 minutes
-3. **Reviewer decides** → UI fetches pending workflows (queries Temporal, not a local dict) and sends decision via POST `/review/{workflow_id}`
-4. **Signal triggers activity** → `submit_review` signal sets `self.review`, condition unblocks, activity executes
-5. **Decision recorded** → `record_approval_decision` writes to `data/decisions.jsonl` (JSONL format, one decision per line)
+1. **UI submits document**
+   - User fills form (title, submitter, content) and clicks Submit
+   - POST `/submissions` sends `SubmissionInput` to FastAPI
+   - FastAPI calls `client.start_workflow(DocumentApprovalWorkflow.run, submission, id=workflow_id, task_queue='doc-approval')`
+   - Temporal server creates a new workflow execution with a UUID
+
+2. **Workflow waits for reviewer decision**
+   - `DocumentApprovalWorkflow.run()` calls `workflow.wait_condition(lambda: self.review is not None, timeout=timedelta(minutes=30))`
+   - Workflow blocks until either:
+     - A `submit_review` signal arrives (reviewer decision), OR
+     - 30 minutes elapse (auto-escalate)
+
+3. **Reviewer submits decision via UI**
+   - UI fetches pending workflows by querying Temporal: `client.list_workflows("ExecutionStatus = 'RUNNING'")`
+   - Reviewer clicks Approve/Reject button, enters email, submits
+   - POST `/review/{workflow_id}` sends `ReviewerInput(decision, reviewer)` to FastAPI
+
+4. **Signal unblocks workflow**
+   - FastAPI calls `handle.signal(DocumentApprovalWorkflow.submit_review, reviewer_input)`
+   - Temporal delivers signal to the workflow execution
+   - `submit_review` signal handler sets `self.review = reviewer_input`
+   - `wait_condition()` detects `self.review is not None` and unblocks
+
+5. **Activity records decision**
+   - Workflow calls `workflow.execute_activity(record_approval_decision, submission, review, submission_id, ...)`
+   - Activity writes decision record to `data/decisions.jsonl` (one JSON object per line)
+   - Activity returns `ApprovalDecision` with submission_id, decision type, reviewer, and timestamp
+   - Workflow completes and returns the decision
 
 ## Implementation Notes
 
