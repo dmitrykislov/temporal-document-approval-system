@@ -5,7 +5,7 @@ from datetime import datetime
 
 from temporalio import activity
 
-from src.models import ApprovalDecision, ReviewerInput, SubmissionInput
+from src.models import ApprovalDecision, DecisionType, ReviewerInput, SubmissionInput
 
 
 DECISIONS_FILE = "data/decisions.jsonl"

@@ -36,9 +36,7 @@ class DocumentApprovalWorkflow:
 
         decision = await workflow.execute_activity(
             record_approval_decision,
-            submission_input,
-            review,
-            submission_id,
+            args=[submission_input, review, submission_id],
             start_to_close_timeout=timedelta(seconds=30),
         )
 
