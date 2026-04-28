@@ -1,3 +1,4 @@
+import html
 import json
 import uuid
 from typing import Optional
@@ -31,7 +32,8 @@ async def get_root() -> str:
     pending_ids = await get_pending_submissions()
     pending_html = ""
     for wf_id in pending_ids:
-        pending_html += f'<li>{wf_id} <button onclick="reviewWorkflow(\'{wf_id}\', \'APPROVED\')" style="margin-left: 10px;">Approve</button> <button onclick="reviewWorkflow(\'{wf_id}\', \'REJECTED\')" style="margin-left: 5px;">Reject</button></li>'
+        escaped_wf_id = html.escape(wf_id)
+        pending_html += f'<li>{escaped_wf_id} <button onclick="reviewWorkflow(\'{escaped_wf_id}\', \'APPROVED\')" style="margin-left: 10px;">Approve</button> <button onclick="reviewWorkflow(\'{escaped_wf_id}\', \'REJECTED\')" style="margin-left: 5px;">Reject</button></li>'
     return f"""
     <!DOCTYPE html>
     <html>
