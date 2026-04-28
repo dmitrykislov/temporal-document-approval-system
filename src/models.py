@@ -27,6 +27,6 @@ class ReviewerInput:
 @dataclass(frozen=True)
 class ApprovalDecision:
     submission_id: str
-    decision: str
+    decision: DecisionType
     reviewer: Optional[str]
     recorded_at: str
