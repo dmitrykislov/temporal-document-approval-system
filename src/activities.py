@@ -1,6 +1,7 @@
 import json
 import os
 from datetime import datetime
+from typing import Any
 
 from temporalio import activity
 
@@ -18,8 +19,9 @@ async def record_approval_decision(
 ) -> ApprovalDecision:
     os.makedirs("data", exist_ok=True)
 
-    recorded_at = datetime.fromtimestamp(
-        activity.info().workflow_run_started_at.timestamp()
+    info: Any = activity.info()
+    recorded_at: str = datetime.fromtimestamp(
+        info.workflow_run_started_at.timestamp()
     ).isoformat()
 
     decision_record = {

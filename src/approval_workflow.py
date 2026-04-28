@@ -1,11 +1,16 @@
 from datetime import timedelta
-from typing import Optional
+from typing import Any, Optional
 
 from temporalio import workflow
 from temporalio.exceptions import ApplicationError
 
 from src.activities import record_approval_decision
-from src.models import ApprovalDecision, DecisionType, ReviewerInput, SubmissionInput
+from src.models import (
+    ApprovalDecision,
+    DecisionType,
+    ReviewerInput,
+    SubmissionInput,
+)
 
 
 @workflow.defn
@@ -15,7 +20,8 @@ class ApprovalWorkflow:
 
     @workflow.run
     async def run(self, submission_input: SubmissionInput) -> ApprovalDecision:
-        submission_id = workflow.info().workflow_id
+        info: Any = workflow.info()
+        submission_id: str = info.workflow_id
 
         try:
             await workflow.wait_condition(
@@ -28,7 +34,7 @@ class ApprovalWorkflow:
                 reviewer=None,
             )
         else:
-            review = self.review
+            review: ReviewerInput = self.review
 
         decision = await workflow.execute_activity(
             record_approval_decision,
