@@ -1,9 +1,8 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
-
-from pydantic import BaseModel
 
 
 class DecisionType(str, Enum):
@@ -12,18 +11,21 @@ class DecisionType(str, Enum):
     ESCALATED = "ESCALATED"
 
 
-class SubmissionInput(BaseModel):
+@dataclass(frozen=True)
+class SubmissionInput:
     title: str
     submitter: str
     content: str
 
 
-class ReviewerInput(BaseModel):
+@dataclass(frozen=True)
+class ReviewerInput:
     decision: DecisionType
     reviewer: str
 
 
-class ApprovalDecision(BaseModel):
+@dataclass(frozen=True)
+class ApprovalDecision:
     submission_id: str
     decision: DecisionType
     reviewer: Optional[str]
