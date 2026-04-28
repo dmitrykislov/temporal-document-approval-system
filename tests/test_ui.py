@@ -82,3 +82,21 @@ async def test_post_review_sends_signal():
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "review_submitted"
+
+
+@pytest.mark.asyncio
+async def test_get_root_escapes_xss_in_workflow_id():
+    with patch("src.ui.get_client") as mock_get_client:
+        mock_client = AsyncMock()
+        mock_workflow = MagicMock()
+        mock_workflow.id = "wf-001'; alert('xss');//"
+        mock_client.list_workflows.return_value.__aiter__.return_value = [
+            mock_workflow,
+        ]
+        mock_get_client.return_value = mock_client
+
+        response = client.get("/")
+        assert response.status_code == 200
+        assert "text/html" in response.headers["content-type"]
+        assert "&quot;" in response.text or "&#x27;" in response.text
+        assert "alert('xss')" not in response.text
