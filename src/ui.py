@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, Dict, List
 from html import escape
 
 from fastapi import FastAPI
@@ -31,14 +31,14 @@ async def get_client() -> Client:
 
 @app.get("/", response_class=HTMLResponse)
 async def get_root() -> str:
-    client = await get_client()
-    pending_ids = []
+    client: Client = await get_client()
+    pending_ids: List[str] = []
     async for workflow in client.list_workflows(
         'ExecutionStatus = "RUNNING"'
     ):
         pending_ids.append(workflow.id)
 
-    rows = ""
+    rows: str = ""
     for wf_id in pending_ids:
         escaped_id = escape(wf_id)
         rows += f'<tr><td>{escaped_id}</td><td><button onclick="approveWorkflow(\'{escaped_id}\')" class="btn-approve">Approve</button> <button onclick="rejectWorkflow(\'{escaped_id}\')" class="btn-reject">Reject</button></td></tr>'
@@ -124,9 +124,9 @@ async def get_root() -> str:
 
 
 @app.get("/pending")
-async def get_pending() -> dict:
-    client = await get_client()
-    pending_ids = []
+async def get_pending() -> Dict[str, List[str]]:
+    client: Client = await get_client()
+    pending_ids: List[str] = []
     async for workflow in client.list_workflows(
         'ExecutionStatus = "RUNNING"'
     ):
@@ -135,8 +135,8 @@ async def get_pending() -> dict:
 
 
 @app.post("/submissions")
-async def post_submission(submission: SubmissionInput) -> dict:
-    client = await get_client()
+async def post_submission(submission: SubmissionInput) -> Dict[str, str]:
+    client: Client = await get_client()
     handle = await client.start_workflow(
         DocumentApprovalWorkflow.run,
         submission,
@@ -147,7 +147,7 @@ async def post_submission(submission: SubmissionInput) -> dict:
 
 
 @app.post("/review/{workflow_id}")
-async def post_review(workflow_id: str, review: ReviewerInput) -> dict:
+async def post_review(workflow_id: str, review: ReviewerInput) -> Dict[str, str]:
     client = await get_client()
     handle = client.get_workflow_handle(workflow_id)
     await handle.signal(DocumentApprovalWorkflow.submit_review, review)
