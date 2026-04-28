@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 from datetime import datetime
@@ -33,7 +34,11 @@ async def record_approval_decision(
     }
 
     with open(DECISIONS_FILE, "a") as f:
-        f.write(json.dumps(decision_record) + "\n")
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        try:
+            f.write(json.dumps(decision_record) + "\n")
+        finally:
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
     return ApprovalDecision(
         submission_id=submission_id,

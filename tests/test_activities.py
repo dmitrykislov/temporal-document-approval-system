@@ -135,7 +135,7 @@ async def test_record_approval_decision_with_escalation():
         )
         review = ReviewerInput(
             decision=DecisionType.ESCALATED,
-            reviewer=None,
+            reviewer="escalation@example.com",
         )
 
         with patch("src.activities.DECISIONS_FILE", decisions_file):
