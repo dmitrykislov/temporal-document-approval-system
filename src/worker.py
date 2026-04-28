@@ -10,11 +10,6 @@ from src.activities import record_approval_decision
 
 
 async def main() -> NoReturn:
-    if "--check" in sys.argv:
-        print("DocumentApprovalWorkflow")
-        print("record_approval_decision")
-        sys.exit(0)
-
     client: Client = await Client.connect("localhost:7233")
     worker: Worker = Worker(
         client,
