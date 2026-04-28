@@ -123,3 +123,16 @@ Approval decisions are recorded in `data/decisions.jsonl` by the `record_approva
 - ✓ FastAPI UI for submission and review
 - ✓ Activity-based decision recording
 - ✗ Authentication, authorization, email notifications (out of scope)
+
+## Audit Findings
+
+The following have been verified as **NOT present** in the codebase:
+
+- **Temporal Cloud SDK calls**: Worker connects only to `localhost:7233` (dev server). No `temporal.cloud` imports or cloud-specific client configuration.
+- **Database persistence**: Decisions persist exclusively to `data/decisions.jsonl` (append-only JSONL file). No SQLAlchemy, psycopg2, or other database imports.
+- **Authentication & authorization**: No JWT, user tables, or auth middleware. No password hashing or session management.
+- **LangChain, LangGraph, or LLM calls**: No language model integrations. Workflow is deterministic and rule-based.
+- **Docker, docker-compose, or CI workflow files**: No containerization or automated deployment pipelines.
+- **Multi-step chains**: Single signal (`submit_review`) ends workflow. No sequential approval chains or multi-reviewer workflows.
+
+All code is type-checked with `mypy --strict` and linted with `ruff check`.
