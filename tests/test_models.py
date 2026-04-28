@@ -20,19 +20,19 @@ def test_submission_input_instantiation():
 def test_reviewer_input_with_approved_decision():
     review = ReviewerInput(
         decision=DecisionType.APPROVED,
-        reviewer="bob@example.com",
+        reviewer_name="bob@example.com",
     )
     assert review.decision == DecisionType.APPROVED
-    assert review.reviewer == "bob@example.com"
+    assert review.reviewer_name == "bob@example.com"
 
 
 def test_reviewer_input_with_rejected_decision():
     review = ReviewerInput(
         decision=DecisionType.REJECTED,
-        reviewer="charlie@example.com",
+        reviewer_name="charlie@example.com",
     )
     assert review.decision == DecisionType.REJECTED
-    assert review.reviewer == "charlie@example.com"
+    assert review.reviewer_name == "charlie@example.com"
 
 
 def test_approval_decision_with_reviewer():

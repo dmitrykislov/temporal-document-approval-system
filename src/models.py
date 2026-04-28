@@ -21,7 +21,7 @@ class SubmissionInput:
 @dataclass(frozen=True)
 class ReviewerInput:
     decision: DecisionType
-    reviewer: Optional[str]
+    reviewer_name: Optional[str]
 
 
 @dataclass(frozen=True)
