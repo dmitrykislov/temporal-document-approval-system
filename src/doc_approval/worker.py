@@ -22,6 +22,8 @@ async def main() -> NoReturn:
 
 if __name__ == "__main__":
     if "--check" in sys.argv:
-        print("OK: workflow=DocumentApprovalWorkflow, activities=[record_approval_decision]")
+        workflows = [DocumentApprovalWorkflow.__name__]
+        activities = [record_approval_decision.__name__]
+        print(f"OK: workflow={workflows[0]}, activities={activities}")
         sys.exit(0)
     asyncio.run(main())
