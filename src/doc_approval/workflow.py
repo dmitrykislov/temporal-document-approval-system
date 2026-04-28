@@ -4,7 +4,7 @@ from typing import Optional
 from temporalio import workflow
 from temporalio.exceptions import ApplicationError
 
-from src.doc_approval.activities import record_approval_decision
+from src.activities import record_approval_decision
 from src.models import (
     ApprovalDecision,
     DecisionType,

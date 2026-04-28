@@ -3,9 +3,9 @@ from datetime import timedelta
 from temporalio.testing import WorkflowEnvironment
 from temporalio.client import Client
 
-from src.workflow import DocumentApprovalWorkflow
+from src.doc_approval.workflow import DocumentApprovalWorkflow
 from src.models import ApprovalDecision, DecisionType, ReviewerInput, SubmissionInput
-from src.activities import record_approval_decision
+from src.doc_approval.activities import record_approval_decision
 
 
 @pytest.mark.asyncio
