@@ -33,7 +33,7 @@ async def get_root() -> str:
     pending_html = ""
     for wf_id in pending_ids:
         escaped_wf_id = html.escape(wf_id)
-        pending_html += f'<li>{escaped_wf_id} <button onclick="reviewWorkflow(\'{escaped_wf_id}\', \'APPROVED\')" style="margin-left: 10px;">Approve</button> <button onclick="reviewWorkflow(\'{escaped_wf_id}\', \'REJECTED\')" style="margin-left: 5px;">Reject</button></li>'
+        pending_html += f'<li>{escaped_wf_id} <button onclick="reviewWorkflow(\"{escaped_wf_id}\", \"APPROVED\")" style="margin-left: 10px;">Approve</button> <button onclick="reviewWorkflow(\"{escaped_wf_id}\", \"REJECTED\")" style="margin-left: 5px;">Reject</button></li>'
     return f"""
     <!DOCTYPE html>
     <html>

@@ -89,7 +89,7 @@ async def test_get_root_escapes_xss_in_workflow_id():
     with patch("src.ui.get_client") as mock_get_client:
         mock_client = AsyncMock()
         mock_workflow = MagicMock()
-        mock_workflow.id = "wf-001'; alert('xss');//"
+        mock_workflow.id = "wf-001\"; alert('xss');//"
         mock_client.list_workflows.return_value.__aiter__.return_value = [
             mock_workflow,
         ]
@@ -98,5 +98,5 @@ async def test_get_root_escapes_xss_in_workflow_id():
         response = client.get("/")
         assert response.status_code == 200
         assert "text/html" in response.headers["content-type"]
-        assert "&quot;" in response.text or "&#x27;" in response.text
+        assert "&quot;" in response.text
         assert "alert('xss')" not in response.text
