@@ -1,5 +1,5 @@
 from datetime import timedelta
-from typing import Any, Optional
+from typing import Optional
 
 from temporalio import workflow
 from temporalio.exceptions import ApplicationError
@@ -20,21 +20,19 @@ class DocumentApprovalWorkflow:
 
     @workflow.run
     async def run(self, submission_input: SubmissionInput) -> ApprovalDecision:
-        info: Any = workflow.info()
-        submission_id: str = info.workflow_id
+        submission_id: str = workflow.info().workflow_id
 
         try:
             await workflow.wait_condition(
                 lambda: self.review is not None,
                 timeout=timedelta(minutes=30),
             )
+            review: ReviewerInput = self.review
         except ApplicationError:
             review = ReviewerInput(
                 decision=DecisionType.ESCALATED,
                 reviewer=None,
             )
-        else:
-            review: ReviewerInput = self.review
 
         decision = await workflow.execute_activity(
             record_approval_decision,
