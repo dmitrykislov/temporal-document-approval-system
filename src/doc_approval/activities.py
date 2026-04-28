@@ -18,7 +18,7 @@ async def record_approval_decision(
     os.makedirs("data", exist_ok=True)
 
     workflow_started_ts = activity.info().workflow_run_started_at.timestamp()
-    recorded_at = datetime.fromtimestamp(
+    ts = datetime.fromtimestamp(
         workflow_started_ts, tz=timezone.utc
     ).isoformat()
 
@@ -29,7 +29,7 @@ async def record_approval_decision(
         "content": submission.content,
         "decision": review.decision.value,
         "reviewer": review.reviewer,
-        "recorded_at": recorded_at,
+        "ts": ts,
     }
 
     with open(DECISIONS_FILE, "a") as f:
@@ -39,5 +39,5 @@ async def record_approval_decision(
         submission_id=submission_id,
         decision=review.decision,
         reviewer=review.reviewer,
-        recorded_at=recorded_at,
+        ts=ts,
     )
