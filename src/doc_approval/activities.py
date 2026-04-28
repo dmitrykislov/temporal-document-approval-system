@@ -28,7 +28,7 @@ async def record_approval_decision(
         "title": submission.title,
         "submitter": submission.submitter,
         "content": submission.content,
-        "decision": review.decision.value,
+        "decision": review.decision.value if isinstance(review.decision, DecisionType) else review.decision,
         "reviewer": review.reviewer,
         "recorded_at": recorded_at,
     }

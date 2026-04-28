@@ -108,13 +108,13 @@ async def get_pending_submissions() -> list[str]:
 
 
 @app.get("/pending")
-async def get_pending() -> dict:
+async def get_pending() -> dict[str, list[str]]:
     pending_ids = await get_pending_submissions()
     return {"pending": pending_ids}
 
 
 @app.post("/submissions")
-async def post_submission(submission: SubmissionInput) -> dict:
+async def post_submission(submission: SubmissionInput) -> dict[str, str]:
     c = await get_client()
     workflow_id = str(uuid.uuid4())
     handle = await c.start_workflow(
@@ -127,7 +127,7 @@ async def post_submission(submission: SubmissionInput) -> dict:
 
 
 @app.post("/review/{workflow_id}")
-async def post_review(workflow_id: str, review: ReviewerInput) -> dict:
+async def post_review(workflow_id: str, review: ReviewerInput) -> dict[str, str]:
     c = await get_client()
     try:
         handle = c.get_workflow_handle(workflow_id)
