@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse
 from temporalio.client import Client
 
 from src.models import DecisionType, ReviewerInput, SubmissionInput
-from src.approval_workflow import ApprovalWorkflow
+from src.workflow import DocumentApprovalWorkflow
 
 app = FastAPI()
 
@@ -118,7 +118,7 @@ async def post_submission(submission: SubmissionInput) -> dict:
     c = await get_client()
     workflow_id = str(uuid.uuid4())
     handle = await c.start_workflow(
-        ApprovalWorkflow.run,
+        DocumentApprovalWorkflow.run,
         submission,
         id=workflow_id,
         task_queue=TASK_QUEUE,
@@ -131,7 +131,7 @@ async def post_review(workflow_id: str, review: ReviewerInput) -> dict:
     c = await get_client()
     try:
         handle = c.get_workflow_handle(workflow_id)
-        await handle.signal(ApprovalWorkflow.submit_review, review)
+        await handle.signal(DocumentApprovalWorkflow.submit_review, review)
         return {"status": "review_submitted"}
     except Exception as e:
         raise HTTPException(status_code=404, detail=str(e))
