@@ -25,6 +25,23 @@ Thumbs.db
 
 # Logs
 *.log
+logs/
+
+# Claude Code workspace
+.claude/
 
 # Worker worktrees (per-task isolation)
 .worktrees/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Runtime data
+data/
+
+logs/
+
+# Docker volumes (just in case bind-mounted)
+docker/data/

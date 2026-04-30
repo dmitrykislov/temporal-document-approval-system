@@ -1,110 +1,220 @@
-from html import escape
-from typing import Optional
+from __future__ import annotations
 
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+import hashlib
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated, cast
+
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from temporalio.client import Client
+from temporalio.common import WorkflowIDReusePolicy
+from temporalio.exceptions import WorkflowAlreadyStartedError
+from temporalio.service import RPCError, RPCStatusCode
 
-from src.models import DecisionType, ReviewerInput, SubmissionInput
+from src.doc_approval.audit import list_decisions
+from src.doc_approval.config import (
+    CORS_ORIGINS,
+    SEARCH_ATTR_SUBMITTER,
+    SEARCH_ATTR_TITLE,
+    TASK_QUEUE,
+    TEMPORAL_NAMESPACE,
+    TEMPORAL_TARGET,
+    WORKFLOW_TYPE,
+)
+from src.doc_approval.converter import pydantic_data_converter
+from src.models import (
+    DecisionRecord,
+    DecisionType,
+    PendingSubmission,
+    ReviewerInput,
+    SubmissionInput,
+    SubmissionStatus,
+)
 
-app = FastAPI()
-
-
-async def get_client() -> Client:
-    return await Client.connect("localhost:7233")
-
-
-@app.get("/", response_class=HTMLResponse)
-async def root() -> str:
-    client = await get_client()
-    workflows = []
-    async for wf in client.list_workflows("WorkflowType = 'DocumentApprovalWorkflow'"):
-        workflows.append(wf.id)
-
-    workflow_rows = ""
-    for wf_id in workflows:
-        escaped_id = escape(wf_id)
-        workflow_rows += f'<tr><td>{escaped_id}</td><td><button onclick="reviewWorkflow(\'{escaped_id}\')">Review</button></td></tr>'
-
-    return f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <title>Document Approval System</title>
-        <style>
-            body {{ font-family: Arial, sans-serif; margin: 20px; }}
-            table {{ border-collapse: collapse; width: 100%; }}
-            th, td {{ border: 1px solid #ddd; padding: 8px; text-align: left; }}
-            th {{ background-color: #f2f2f2; }}
-            button {{ padding: 5px 10px; cursor: pointer; }}
-        </style>
-    </head>
-    <body>
-        <h1>Document Approval System</h1>
-        <h2>Submit Document</h2>
-        <form id="submitForm">
-            <label>Title: <input type="text" name="title" required></label><br>
-            <label>Submitter: <input type="email" name="submitter" required></label><br>
-            <label>Content: <textarea name="content" required></textarea></label><br>
-            <button type="submit">Submit</button>
-        </form>
-        <h2>Pending Approvals</h2>
-        <table>
-            <tr><th>Workflow ID</th><th>Action</th></tr>
-            {workflow_rows}
-        </table>
-        <script>
-            document.getElementById('submitForm').addEventListener('submit', async (e) => {{
-                e.preventDefault();
-                const formData = new FormData(e.target);
-                const response = await fetch('/submissions', {{
-                    method: 'POST',
-                    headers: {{'Content-Type': 'application/json'}},
-                    body: JSON.stringify(Object.fromEntries(formData))
-                }});
-                const data = await response.json();
-                alert('Workflow started: ' + data.workflow_id);
-                location.reload();
-            }});
-            function reviewWorkflow(wfId) {{
-                const decision = prompt('Decision (APPROVED/REJECTED/ESCALATED):', 'APPROVED');
-                if (decision) {{
-                    fetch(`/review/${{wfId}}`, {{
-                        method: 'POST',
-                        headers: {{'Content-Type': 'application/json'}},
-                        body: JSON.stringify({{ decision, reviewer: 'reviewer@example.com' }})
-                    }}).then(() => location.reload());
-                }}
-            }}
-        </script>
-    </body>
-    </html>
-    """
+log = logging.getLogger(__name__)
 
 
-@app.get("/pending")
-async def get_pending() -> dict:
-    client = await get_client()
-    pending = []
-    async for wf in client.list_workflows("WorkflowType = 'DocumentApprovalWorkflow'"):
-        pending.append(wf.id)
-    return {"pending": pending}
+def _workflow_id(submission: SubmissionInput) -> str:
+    digest = hashlib.sha256(
+        f"{submission.submitter}|{submission.title}".encode()
+    ).hexdigest()[:16]
+    safe_submitter = submission.submitter.replace("@", "-at-").replace("/", "_")
+    return f"approval-{safe_submitter}-{digest}"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    try:
+        client = await Client.connect(
+            TEMPORAL_TARGET,
+            namespace=TEMPORAL_NAMESPACE,
+            data_converter=pydantic_data_converter,
+        )
+        app.state.temporal_client = client
+        log.info("Connected to Temporal at %s", TEMPORAL_TARGET)
+    except Exception as exc:
+        app.state.temporal_client = None
+        log.error("Could not connect to Temporal: %s", exc)
+    yield
+
+
+app = FastAPI(title="Document Approval API", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def get_temporal_client() -> Client:
+    client = getattr(app.state, "temporal_client", None)
+    if client is None:
+        raise HTTPException(status_code=503, detail="Temporal client not ready")
+    return cast(Client, client)
+
+
+TemporalClient = Annotated[Client, Depends(get_temporal_client)]
+
+
+@app.get("/healthz")
+async def healthz() -> dict:
+    ready = getattr(app.state, "temporal_client", None) is not None
+    return {"status": "ok" if ready else "starting", "temporal_ready": ready}
+
+
+@app.get("/pending", response_model=list[PendingSubmission])
+async def list_pending(
+    client: TemporalClient, include_untitled: bool = False
+) -> list[PendingSubmission]:
+    """Return running workflows. By default only ones with a title search
+    attribute are returned (filters out legacy/test workflows started without
+    metadata). Pass ?include_untitled=true to see everything."""
+    query = (
+        f"WorkflowType = '{WORKFLOW_TYPE}' AND ExecutionStatus = 'Running'"
+    )
+    items: list[PendingSubmission] = []
+    async for wf in client.list_workflows(query):
+        sa = wf.search_attributes or {}
+        title_vals = sa.get(SEARCH_ATTR_TITLE) or []
+        submitter_vals = sa.get(SEARCH_ATTR_SUBMITTER) or []
+        title = str(title_vals[0]) if title_vals else None
+        submitter = str(submitter_vals[0]) if submitter_vals else None
+        if not include_untitled and title is None and submitter is None:
+            continue
+        items.append(
+            PendingSubmission(
+                workflow_id=wf.id,
+                title=title,
+                submitter=submitter,
+                started_at=wf.start_time.isoformat() if wf.start_time else None,
+            )
+        )
+    return items
+
+
+@app.post("/terminate/{wf_id}")
+async def terminate(wf_id: str, client: TemporalClient) -> dict:
+    """Terminate a running workflow (admin/cleanup)."""
+    handle = client.get_workflow_handle(wf_id)
+    try:
+        await handle.terminate(reason="terminated via UI")
+    except RPCError as e:
+        if e.status == RPCStatusCode.NOT_FOUND:
+            raise HTTPException(
+                status_code=404, detail=f"Workflow {wf_id} not found"
+            ) from e
+        raise
+    return {"status": "terminated", "workflow_id": wf_id}
 
 
 @app.post("/submissions")
-async def post_submission(submission: SubmissionInput) -> dict:
-    client = await get_client()
-    handle = await client.start_workflow(
-        "DocumentApprovalWorkflow",
-        submission,
-        task_queue="doc-approval",
-    )
+async def post_submission(
+    submission: SubmissionInput, client: TemporalClient
+) -> dict:
+    wf_id = _workflow_id(submission)
+    try:
+        handle = await client.start_workflow(
+            WORKFLOW_TYPE,
+            submission,
+            id=wf_id,
+            task_queue=TASK_QUEUE,
+            id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
+            search_attributes={
+                SEARCH_ATTR_SUBMITTER: [submission.submitter],
+                SEARCH_ATTR_TITLE: [submission.title],
+            },
+        )
+    except WorkflowAlreadyStartedError as e:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "A submission already exists for this submitter+title "
+                f"(id={wf_id})"
+            ),
+        ) from e
+    except RPCError as e:
+        if e.status == RPCStatusCode.ALREADY_EXISTS:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "A submission already exists for this submitter+title "
+                    f"(id={wf_id})"
+                ),
+            ) from e
+        raise
     return {"workflow_id": handle.id}
 
 
 @app.post("/review/{wf_id}")
-async def post_review(wf_id: str, review: ReviewerInput) -> dict:
-    client = await get_client()
+async def post_review(
+    wf_id: str,
+    review: ReviewerInput,
+    client: TemporalClient,
+) -> dict:
     handle = client.get_workflow_handle(wf_id)
-    await handle.signal("submit_review", review)
-    return {"status": "review_submitted"}
+    try:
+        await handle.signal("submit_review", review)
+    except RPCError as e:
+        if e.status == RPCStatusCode.NOT_FOUND:
+            raise HTTPException(
+                status_code=404, detail=f"Workflow {wf_id} not found"
+            ) from e
+        raise
+    return {"status": "review_submitted", "workflow_id": wf_id}
+
+
+@app.get("/decisions", response_model=list[DecisionRecord])
+async def get_decisions(limit: int = 100) -> list[DecisionRecord]:
+    """Return recent decisions from the SQLite audit log, newest first."""
+    rows = list_decisions(limit=limit)
+    return [
+        DecisionRecord(
+            submission_id=str(r["submission_id"]),
+            title=str(r["title"]),
+            submitter=str(r["submitter"]),
+            decision=DecisionType(str(r["decision"])),
+            reviewer=str(r["reviewer"]) if r.get("reviewer") else None,
+            recorded_at=str(r["recorded_at"]),
+        )
+        for r in rows
+    ]
+
+
+@app.get("/status/{wf_id}", response_model=SubmissionStatus)
+async def get_status(wf_id: str, client: TemporalClient) -> SubmissionStatus:
+    handle = client.get_workflow_handle(wf_id)
+    try:
+        result: SubmissionStatus = await handle.query(
+            "status", result_type=SubmissionStatus
+        )
+        return result
+    except RPCError as e:
+        if e.status == RPCStatusCode.NOT_FOUND:
+            raise HTTPException(
+                status_code=404, detail=f"Workflow {wf_id} not found"
+            ) from e
+        raise

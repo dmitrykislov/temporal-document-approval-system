@@ -1,0 +1,124 @@
+name: doc-approval
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: doc-approval-postgres
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal
+      POSTGRES_DB: temporal
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal -d temporal"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - doc-approval-net
+
+  temporal:
+    image: temporalio/auto-setup:1.24.2
+    container_name: doc-approval-temporal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal
+      POSTGRES_SEEDS: postgres
+      DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/dynamicconfig.yaml
+    ports:
+      - "7233:7233"
+    volumes:
+      - ./docker/temporal/dynamicconfig.yaml:/etc/temporal/config/dynamicconfig/dynamicconfig.yaml:ro
+    healthcheck:
+      test: ["CMD", "tctl", "--address", "temporal:7233", "cluster", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks:
+      - doc-approval-net
+
+  temporal-ui:
+    image: temporalio/ui:2.27.2
+    container_name: doc-approval-temporal-ui
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "8233:8080"
+    networks:
+      - doc-approval-net
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: doc-approval-app:latest
+    container_name: doc-approval-worker
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      TEMPORAL_TARGET: temporal:7233
+      TEMPORAL_TASK_QUEUE: doc-approval
+      PYTHONPATH: /app
+    volumes:
+      - app-data:/app/data
+    command: ["python", "-m", "src.doc_approval.worker"]
+    restart: unless-stopped
+    networks:
+      - doc-approval-net
+
+  ui:
+    image: doc-approval-app:latest
+    container_name: doc-approval-ui
+    depends_on:
+      temporal:
+        condition: service_healthy
+      worker:
+        condition: service_started
+    environment:
+      TEMPORAL_TARGET: temporal:7233
+      TEMPORAL_TASK_QUEUE: doc-approval
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+      PYTHONPATH: /app
+    volumes:
+      - app-data:/app/data
+    ports:
+      - "8090:8090"
+    command: ["uvicorn", "src.ui:app", "--host", "0.0.0.0", "--port", "8090"]
+    restart: unless-stopped
+    networks:
+      - doc-approval-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: doc-approval-frontend:latest
+    container_name: doc-approval-frontend
+    depends_on:
+      ui:
+        condition: service_started
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+    networks:
+      - doc-approval-net
+
+volumes:
+  postgres-data:
+  app-data:
+
+networks:
+  doc-approval-net:
+    driver: bridge

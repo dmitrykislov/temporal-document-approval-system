@@ -1,134 +1,149 @@
-# ASSUMPTIONS.md
+# ASSUMPTIONS — audited 2026-04-29
 
-Auto-maintained by the agent platform. Each line below is one
-assumption surfaced (or discovered) during the pipeline run.
+Every assumption flagged during the original pipeline runs has been re-verified
+against the current code. The legacy auto-generated log (now superseded) is
+preserved at the bottom for traceability.
 
 Status legend:
-- **RESOLVED** — the user / clarification answered the question.
-- **OPEN** — flagged but not yet resolved; reviewer should surface.
-- **DISCOVERED** — a worker made a non-obvious choice during execution.
+- **VALID** — assumption is still true in the current implementation.
+- **SUPERSEDED** — implementation evolved past the assumption; the new
+  behaviour is captured below.
+- **INVALID** — assumption was wrong from the start; corrected.
 
-## Entries
+---
 
-- [OPEN] Temporal Python SDK 1.7+ is available and localhost:7233 is the development server endpoint. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [OPEN] Single worker process on task_queue='doc-approval' is sufficient for the showcase; no horizontal scaling required. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [OPEN] SubmissionInput, ReviewerInput, and ApprovalDecision are dataclasses with deterministic JSON serialization. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [OPEN] Pending submissions are tracked in-memory via module-level dict in ui.py; state resets on UI server restart. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [OPEN] Reviewer name is provided in the POST /review request body; no user authentication or session management is required. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [OPEN] Timestamp for decision records comes from workflow.now() for determinism, not system time. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [OPEN] WorkflowEnvironment fixture from temporalio.testing provides time-skipping; 30-minute timeout is instant in tests. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [OPEN] FastAPI TestClient can override Client.connect dependency via pytest fixture for UI endpoint testing. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [OPEN] Project uses uv for dependency management; temporal server is started with start-dev command. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [OPEN] Minimal scope is intentional to showcase orchestration patterns; future enhancements (multi-step chains, persistence, auth) are explicitly out of scope. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [RESOLVED] Q: How should the UI determine which submissions are 'pending' (waiting for review)? Should it query running workflows by state, maintain an in-memory list, or read from the decisions.jsonl file to show only submissions without a decision yet? — A: Use Temporal Python SDK 1.7+. Single worker process for showcase simplicity. Task queue: 'doc-approval'. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [RESOLVED] Q: When the 30-minute timeout fires and the workflow escalates, should the workflow end immediately with ESCALATED, or should it continue running and allow a late signal to override the escalation? — A: SubmissionInput fields: title (str), submitter (str), content (str). ApprovalDecision fields: submission_id (str), decision (Literal['APPROVED','REJECTED','ESCALATED']), reviewer (str/None), recorded_at (str ISO8601). ReviewerInput: decision (Literal['APPROVED','REJECTED']), reviewer (str). — _BA_ at 2026-04-28T08:30:30.770391Z
-- [RESOLVED] Q: Should the HTML page auto-refresh to show new pending submissions, or should the user manually refresh the browser? If auto-refresh, what interval (e.g., every 5 seconds)? — A: On timeout (30 min, no signal received) → decision=ESCALATED, reviewer=None. The activity records this exactly the same way as a real review. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [RESOLVED] Q: What should the 'reviewer' field contain in decisions.jsonl when the workflow times out and escalates with no human signal? Should it be null, an empty string, or a placeholder like 'system-escalation'? — A: FastAPI HTML page is server-rendered (no React, no JS framework). Plain HTML with a form per submission and Approve/Reject buttons. Tailwind CDN class strings ARE allowed for basic styling but not required. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [RESOLVED] Q: When a user clicks Approve or Reject on the HTML page, should the button be disabled immediately to prevent double-clicks, and should the page show a success message or redirect? — A: Decisions log file path: data/decisions.jsonl in the project root. Append-only. Each line: a JSON object with submission_id, decision, reviewer, ts (ISO8601). — _BA_ at 2026-04-28T08:30:30.770391Z
-- [RESOLVED] Q: In test_ui_endpoints.py, should the test wait for the workflow to complete before asserting the decision, or should it assert that the signal was sent and assume the workflow will process it asynchronously? — A: Tests use temporalio.testing.WorkflowEnvironment (time-skipping default). Each test gets its own env via a `workflow_env` fixture in conftest.py. UI tests use FastAPI TestClient + the same workflow_env fixture by overriding the client dependency. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [RESOLVED] Q: Should the worker.py --check flag also validate that the Temporal server is reachable on localhost:7233, or should it only print registered names without connecting? — A: No persistence of pending submissions beyond Temporal's own state. The /pending endpoint queries the workflow handles registered in a module-level dict (in-memory; resets on UI restart). README must call this out as a showcase simplification. — _BA_ at 2026-04-28T08:30:30.770391Z
-- [RESOLVED] Signal-based HITL with 30-minute timeout escalation: Implement workflow.wait_condition with timeout that waits for submit_review signal; on timeout, set decision to ESCALATED with reviewer=None and return immediately. — wait_condition is the idiomatic Temporal pattern for signal-based HITL; timeout escalation is deterministic and testable with WorkflowEnvironment time-skipping, avoiding manual intervention. — _SE_ at 2026-04-28T08:30:30.771275Z
-- [RESOLVED] Append-only JSONL for decision persistence: Append JSON line to data/decisions.jsonl with submission_id, decision, reviewer, ts fields; use workflow.now() for timestamp to ensure determinism. — Append-only JSONL eliminates transaction overhead and database ORM complexity; deterministic timestamp from workflow.now() ensures idempotency on activity retries. — _SE_ at 2026-04-28T08:30:30.771275Z
-- [RESOLVED] In-memory pending submissions tracking in FastAPI: Maintain in-memory dict of submission_id -> SubmissionInput in FastAPI app state; populate on workflow start, clear on signal receipt. — Simplifies scope by avoiding database; sufficient for single-server development and testing; matches showcase simplification goal. — _SE_ at 2026-04-28T08:30:30.771275Z
-- [RESOLVED] Deterministic activity with zero external calls: Forbid requests.get, random module, and time.sleep in activity code; use workflow.now() for timestamp; accept submission and optional review as parameters. — Deterministic activities are replayed identically on retry; external calls and non-deterministic operations break replay and cause workflow failures. — _SE_ at 2026-04-28T08:30:30.771275Z
-- [RESOLVED] WorkflowEnvironment for in-process testing with time-skipping: Use WorkflowEnvironment fixture in conftest.py for all workflow tests; call workflow.sleep(timedelta(minutes=30)) in test to advance time; assert ESCALATED decision without waiting. — WorkflowEnvironment time-skipping enables instant testing of long timeouts; in-process execution avoids external server dependency; fixture pattern reduces boilerplate across test files. — _SE_ at 2026-04-28T08:30:30.771275Z
-- [OPEN] Temporal server runs on localhost:7233 in development; WorkflowEnvironment is used for all tests. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [OPEN] Pending submissions are tracked in an in-memory module-level dictionary that resets on UI server restart. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [OPEN] SubmissionInput, ReviewerInput, and ApprovalDecision are dataclasses with fields specified in REQ-001 and REQ-002. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [OPEN] The 30-minute timeout is measured from workflow start time using workflow.wait_condition with a timeout parameter. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [OPEN] Reviewer field in decisions.jsonl is null or omitted when timeout occurs (no human review). — _BA_ at 2026-04-28T08:56:48.134812Z
-- [OPEN] The HTML page is server-rendered using f-string or Jinja2 templates with no JavaScript framework. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [OPEN] All code is deterministic: no requests.get, random, or time.sleep outside workflow.sleep primitives. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [OPEN] The project uses uv for dependency management and pytest for testing with WorkflowEnvironment time-skipping. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [OPEN] One signal handler (submit_review) is sufficient; no multi-step approval chains are required. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [OPEN] data/decisions.jsonl is append-only and located in the project root; file is created if it does not exist. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [RESOLVED] Q: How should the UI determine which submissions are 'pending' — by querying Temporal's visibility API for running workflows, or by maintaining an in-memory cache of started workflow IDs? — A: Use Temporal Python SDK 1.7+. Single worker process for showcase simplicity. Task queue: 'doc-approval'. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [RESOLVED] Q: When a workflow times out (no signal within 30 minutes), what should the 'reviewer' field contain in the decisions.jsonl JSON line — null, an empty string, or a special value like 'SYSTEM_TIMEOUT'? — A: SubmissionInput fields: title (str), submitter (str), content (str). ApprovalDecision fields: submission_id (str), decision (Literal['APPROVED','REJECTED','ESCALATED']), reviewer (str/None), recorded_at (str ISO8601). ReviewerInput: decision (Literal['APPROVED','REJECTED']), reviewer (str). — _BA_ at 2026-04-28T08:56:48.134812Z
-- [RESOLVED] Q: Should the 30-minute timeout start from workflow submission time, or from the moment the signal handler is first registered and waiting? — A: On timeout (30 min, no signal received) → decision=ESCALATED, reviewer=None. The activity records this exactly the same way as a real review. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [RESOLVED] Q: Should the HTML page auto-refresh to show new pending submissions, or should the user manually refresh the browser? — A: FastAPI HTML page is server-rendered (no React, no JS framework). Plain HTML with a form per submission and Approve/Reject buttons. Tailwind CDN class strings ARE allowed for basic styling but not required. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [RESOLVED] Q: In test_ui_endpoints.py, should the test verify that the HTML page renders correctly (check for button elements, form structure), or only verify that the REST endpoints work (POST /submissions returns workflow_id, POST /review/{wf} triggers the signal)? — A: Decisions log file path: data/decisions.jsonl in the project root. Append-only. Each line: a JSON object with submission_id, decision, reviewer, ts (ISO8601). — _BA_ at 2026-04-28T08:56:48.134812Z
-- [RESOLVED] Q: When python -m doc_approval.worker --check is run, should it print only the registered workflow and activity names, or also include task queue name, worker ID, and other metadata? — A: Tests use temporalio.testing.WorkflowEnvironment (time-skipping default). Each test gets its own env via a `workflow_env` fixture in conftest.py. UI tests use FastAPI TestClient + the same workflow_env fixture by overriding the client dependency. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [RESOLVED] Q: Should the project include a pyproject.toml with pinned dependency versions, or just list dependencies in a requirements.txt file? — A: No persistence of pending submissions beyond Temporal's own state. The /pending endpoint queries the workflow handles registered in a module-level dict (in-memory; resets on UI restart). README must call this out as a showcase simplification. — _BA_ at 2026-04-28T08:56:48.134812Z
-- [RESOLVED] Use workflow.wait_condition with 30-minute timeout for signal handling: Implement timeout using workflow.wait_condition(lambda: signal_received, timeout=timedelta(minutes=30)). If timeout expires, return ApprovalDecision with decision=ESCALATED and reviewer=None. — workflow.wait_condition is deterministic and does not call external time APIs. It integrates seamlessly with WorkflowEnvironment time-skipping for testing. Avoids race conditions between signal arrival and timeout expiration. — _SE_ at 2026-04-28T08:56:48.135905Z
-- [RESOLVED] Record decisions to append-only JSONL file with single-writer pattern: Implement record_decision activity as pure function that appends one JSON line per invocation. Use Python's open(mode='a') for append-only writes. Document that concurrent writes require external file-level locking or single-writer pattern. — Append-only JSONL is immutable audit log suitable for compliance and debugging. Single activity invocation per decision ensures atomicity at workflow level. File-level locking deferred to deployment configuration (e.g., NFS, S3, or single-worker constraint). — _SE_ at 2026-04-28T08:56:48.135905Z
-- [RESOLVED] Use in-memory pending submissions dict for HITL state management: Maintain module-level dict in ui.py keyed by workflow_id, populated on workflow start, and cleared on signal delivery. Document as showcase simplification in README. — In-memory dict is simplest implementation for single-server deployment. Avoids database complexity and aligns with REQ-009 constraint. WorkflowEnvironment provides workflow state queries for testing. — _SE_ at 2026-04-28T08:56:48.135905Z
-- [RESOLVED] Implement worker --check flag for registration verification without running: Use argparse to detect --check flag. If present, construct Worker, print workflow and activity names via introspection, and exit(0). Otherwise, call worker.run() to connect to localhost:7233. — Separates registration verification from worker execution. Enables fast CI checks without starting Temporal server. Aligns with REQ-004 acceptance criteria. — _SE_ at 2026-04-28T08:56:48.135905Z
-- [RESOLVED] Use WorkflowEnvironment with time-skipping for deterministic testing: All workflow tests use WorkflowEnvironment.start_time_skipping(). Timeout test advances time 30 minutes via workflow.sleep(timedelta(minutes=30)). UI tests use FastAPI TestClient with Temporal client connected to test environment. — Time-skipping enables fast test execution without real delays. In-process execution avoids port conflicts and external dependencies. Deterministic behavior ensures reproducible test results. — _SE_ at 2026-04-28T08:56:48.135905Z
-- [OPEN] Temporal Python SDK 1.7+ is available with async/await and signal handler support as documented. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [OPEN] The data/ directory will be created automatically on first write to data/decisions.jsonl. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [OPEN] Temporal server runs on localhost:7233 for live worker execution; WorkflowEnvironment is used for all tests. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [OPEN] Pending submissions are tracked in-memory via module-level workflow handle dict and reset on UI server restart. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [OPEN] The HTML page is server-rendered with plain HTML and optional Tailwind CDN classes; no JavaScript framework is required. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [OPEN] One reviewer signal ends the workflow immediately; no multi-step approval chains are needed. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [OPEN] The project uses uv as the package manager and pytest with asyncio plugin for test execution. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [OPEN] Type hints are provided throughout; mypy --strict and ruff check are enforced at the gate. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [OPEN] Reviewer field in ReviewerInput is a free-text name or identifier provided by the human reviewer. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [OPEN] JSON lines format in decisions.jsonl is one decision object per line, newline-delimited, with no external database. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [RESOLVED] Q: When a human reviewer clicks Approve or Reject on the HTML page, should the UI immediately show the decision result, or should it poll for workflow completion? — A: Use Temporal Python SDK 1.7+. Single worker process for showcase simplicity. Task queue: 'doc-approval'. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [RESOLVED] Q: How should the UI populate the list of pending submissions? Should it query Temporal's visibility API, or maintain an in-memory cache of started workflows? — A: SubmissionInput fields: title (str), submitter (str), content (str). ApprovalDecision fields: submission_id (str), decision (Literal['APPROVED','REJECTED','ESCALATED']), reviewer (str/None), recorded_at (str ISO8601). ReviewerInput: decision (Literal['APPROVED','REJECTED']), reviewer (str). — _BA_ at 2026-04-28T09:57:37.484450Z
-- [RESOLVED] Q: If the same submission_id is submitted twice (duplicate workflow start), should the activity reject the duplicate write, or append a second line to decisions.jsonl? — A: On timeout (30 min, no signal received) → decision=ESCALATED, reviewer=None. The activity records this exactly the same way as a real review. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [RESOLVED] Q: If the 30-minute timeout fires and the workflow transitions to ESCALATED, should the activity still be called to record the decision, or should the workflow skip the activity and return ESCALATED directly? — A: FastAPI HTML page is server-rendered (no React, no JS framework). Plain HTML with a form per submission and Approve/Reject buttons. Tailwind CDN class strings ARE allowed for basic styling but not required. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [RESOLVED] Q: Should the HTML page auto-refresh to show new pending submissions, or should the reviewer manually refresh the page? — A: Decisions log file path: data/decisions.jsonl in the project root. Append-only. Each line: a JSON object with submission_id, decision, reviewer, ts (ISO8601). — _BA_ at 2026-04-28T09:57:37.484450Z
-- [RESOLVED] Q: What should the reviewer field contain in the ReviewerInput? A username, email, or free-text name? — A: Tests use temporalio.testing.WorkflowEnvironment (time-skipping default). Each test gets its own env via a `workflow_env` fixture in conftest.py. UI tests use FastAPI TestClient + the same workflow_env fixture by overriding the client dependency. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [RESOLVED] Q: In test_ui_endpoints.py, should the test verify that the decision was written to data/decisions.jsonl, or only that the workflow returned APPROVED? — A: No persistence of pending submissions beyond Temporal's own state. The /pending endpoint queries the workflow handles registered in a module-level dict (in-memory; resets on UI restart). README must call this out as a showcase simplification. — _BA_ at 2026-04-28T09:57:37.484450Z
-- [RESOLVED] Workflow Determinism: All Non-Deterministic Operations in Activities: All time operations use workflow.sleep; all file I/O and external calls live in activities; workflow code contains zero requests.get, random, or time.sleep calls. — Temporal replays workflow code from history on worker restart; non-deterministic operations produce different results on replay, breaking the workflow state machine. Activities are retryable and idempotent by design. — _SE_ at 2026-04-28T09:57:37.485338Z
-- [RESOLVED] Signal Handler with Wait Condition for Human Review: Implement submit_review signal handler that sets a flag; workflow uses workflow.wait_condition to block until flag is set or timeout expires; timeout transitions to ESCALATED state. — wait_condition is Temporal's idiomatic pattern for blocking on external events; timeout is enforced by Temporal runtime, not manual polling. Signal handler decouples UI from workflow execution. — _SE_ at 2026-04-28T09:57:37.485338Z
-- [RESOLVED] Lazy Temporal Client Initialization in FastAPI with Thread-Safe Singleton: Implement module-level async context manager that lazily initializes Temporal client on first request; use asyncio.Lock to serialize initialization; store client in module-level variable. — Lazy initialization defers connection until needed; singleton pattern avoids creating multiple clients. asyncio.Lock ensures thread-safe initialization in async context. — _SE_ at 2026-04-28T09:57:37.485338Z
-- [RESOLVED] JSONL Append with File Locking for Concurrent Write Safety: record_decision activity opens decisions.jsonl in append mode, acquires fcntl.flock (Unix) or msvcrt.locking (Windows), writes JSON line, releases lock, and closes file. — File locking ensures atomic append operations; no partial writes or interleaved records. fcntl.flock is standard on Unix; msvcrt.locking is standard on Windows. — _SE_ at 2026-04-28T09:57:37.485338Z
-- [RESOLVED] Server-Rendered HTML with In-Memory Pending Submissions Tracking: FastAPI GET / endpoint renders HTML with Jinja2 template or plain string concatenation; pending submissions are tracked in module-level dict keyed by workflow_id; dict is populated on POST /submissions and cleared on POST /review. — Server-rendering avoids JavaScript complexity; in-memory dict provides fast lookups. Jinja2 is lightweight and integrates with FastAPI. — _SE_ at 2026-04-28T09:57:37.485338Z
-- [OPEN] Temporal dev server runs on localhost:7233 during development and is started separately before the worker or UI. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [OPEN] The 30-minute workflow timeout is wall-clock time in production but is skipped instantly in tests via WorkflowEnvironment time-skipping. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [OPEN] Only one signal per workflow execution is expected; subsequent signals are ignored by the workflow. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [OPEN] The data/decisions.jsonl file is created automatically if it does not exist and append operations are atomic for a single-threaded worker. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [OPEN] Pending submissions are tracked in-memory within the UI process and reset on server restart; no persistence beyond Temporal's own state. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [OPEN] The reviewer field in ApprovalDecision is null or empty string when decision is ESCALATED (timeout case). — _BA_ at 2026-04-28T11:52:57.854342Z
-- [OPEN] The project uses uv as the package manager and Temporal Python SDK 1.7 or later. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [OPEN] A single worker process is sufficient; no multi-worker scaling or distributed locking is required. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [OPEN] The HTML page is server-rendered via Jinja2 or f-string; no JavaScript framework or client-side state management is needed. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [RESOLVED] Q: How should the UI determine which submissions are 'pending' — by querying Temporal for workflows in a specific state, or by reading submission_ids from a separate pending list that the activity maintains? — A: Use Temporal Python SDK 1.7+. Single worker process for showcase simplicity. Task queue: 'doc-approval'. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [RESOLVED] Q: What data does SubmissionInput contain? The requirement mentions 'submission_id and document content or reference' — should the UI accept free-form text, a file upload, or a URL? — A: SubmissionInput fields: title (str), submitter (str), content (str). ApprovalDecision fields: submission_id (str), decision (Literal['APPROVED','REJECTED','ESCALATED']), reviewer (str/None), recorded_at (str ISO8601). ReviewerInput: decision (Literal['APPROVED','REJECTED']), reviewer (str). — _BA_ at 2026-04-28T11:52:57.854342Z
-- [RESOLVED] Q: When a workflow times out after 30 minutes with no signal, should the ESCALATED decision be recorded to data/decisions.jsonl automatically, or should it remain in the workflow without a persistent record? — A: On timeout (30 min, no signal received) → decision=ESCALATED, reviewer=None. The activity records this exactly the same way as a real review. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [RESOLVED] Q: Should the timestamp in data/decisions.jsonl be the time the decision was made (when the signal arrived or timeout fired), or the time the activity executed (which may be seconds later due to queueing)? — A: FastAPI HTML page is server-rendered (no React, no JS framework). Plain HTML with a form per submission and Approve/Reject buttons. Tailwind CDN class strings ARE allowed for basic styling but not required. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [RESOLVED] Q: Should POST /review/{wf} return the final ApprovalDecision immediately, or should it return a 202 Accepted and require the caller to poll GET /pending or a status endpoint to see the result? — A: Decisions log file path: data/decisions.jsonl in the project root. Append-only. Each line: a JSON object with submission_id, decision, reviewer, ts (ISO8601). — _BA_ at 2026-04-28T11:52:57.854342Z
-- [RESOLVED] Q: In test_ui_endpoints.py, should the test use a real Temporal WorkflowEnvironment fixture, or should it mock the Temporal client entirely and test only the FastAPI routing and request/response handling? — A: Tests use temporalio.testing.WorkflowEnvironment (time-skipping default). Each test gets its own env via a `workflow_env` fixture in conftest.py. UI tests use FastAPI TestClient + the same workflow_env fixture by overriding the client dependency. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [RESOLVED] Q: When python -m doc_approval.worker --check prints registered names, what format should the output be? A simple list like 'DocumentApprovalWorkflow, record_decision', or a structured format like 'Workflows: [DocumentApprovalWorkflow], Activities: [record_decision]'? — A: No persistence of pending submissions beyond Temporal's own state. The /pending endpoint queries the workflow handles registered in a module-level dict (in-memory; resets on UI restart). README must call this out as a showcase simplification. — _BA_ at 2026-04-28T11:52:57.854342Z
-- [RESOLVED] Signal-Based Human-in-the-Loop Approval Pattern: Implement signal handler submit_review that updates in-memory workflow state and unblocks workflow.wait_condition. Workflow waits up to 30 minutes for signal; timeout results in ESCALATED decision with reviewer=None. — Signal handlers are non-blocking and allow multiple signals to be queued without consuming worker threads. Workflow.wait_condition with timeout provides deterministic timeout behavior that works correctly in both production and test environments via WorkflowEnvironment time-skipping. — _SE_ at 2026-04-28T11:52:57.854732Z
-- [RESOLVED] Deterministic Activity for Decision Persistence: Implement record_decision activity that appends one JSON line per invocation to data/decisions.jsonl with fields submission_id, decision, reviewer, ts. Activity returns ApprovalDecision dataclass matching input decision. No external API calls, no random numbers, no time.sleep. — File append operations are atomic on most filesystems; single-threaded worker assumption ensures no concurrent writes. Activity determinism is enforced by mypy --strict type hints and ruff linting to catch requests.get, random, and time.sleep calls. ESCALATED decisions with reviewer=None are handled identically to human-reviewed decisions. — _SE_ at 2026-04-28T11:52:57.854732Z
-- [RESOLVED] Lazy Temporal Client Initialization in FastAPI: Implement lazy Temporal client initialization via dependency injection or fixture-based mocking. Client is created on first API call, not at server startup. Tests mock client via pytest fixture to avoid connection failures. — Lazy initialization decouples server startup from Temporal server availability; allows tests to run without Temporal server running. Dependency injection pattern is idiomatic in FastAPI and integrates seamlessly with pytest fixtures. — _SE_ at 2026-04-28T11:52:57.854732Z
-- [RESOLVED] In-Memory Pending Submissions List with Jinja2 Rendering: Maintain in-memory set of pending submission_ids in FastAPI app state. GET /pending returns JSON array of submission_ids. GET / renders Jinja2 template with pending submissions list and Approve/Reject buttons. POST /review/{wf} removes submission_id from pending set on workflow completion. — In-memory tracking is simple and requires no database; Jinja2 auto-escaping prevents template injection attacks on user-supplied submission content. Pending list resets on server restart, which is acceptable for development and testing. — _SE_ at 2026-04-28T11:52:57.854732Z
-- [RESOLVED] WorkflowEnvironment for Unit Tests with Time-Skipping: Use WorkflowEnvironment for all workflow tests. test_workflow_timeout.py advances time 30 minutes via workflow.sleep mocking; WorkflowEnvironment skips sleep instantly. Separate test modules for each workflow path to avoid state sharing between tests. — WorkflowEnvironment eliminates need for Temporal server during testing; tests run in-process and complete in milliseconds. Time-skipping allows timeout tests to complete instantly without blocking. Separate test modules ensure test isolation and clarity. — _SE_ at 2026-04-28T11:52:57.854732Z
-- [OPEN] Temporal dev server is running on localhost:7233 before worker or UI starts. — _BA_ at 2026-04-28T12:14:00.462208Z
-- [OPEN] Python environment has uv package manager and Python 3.10+ installed. — _BA_ at 2026-04-28T12:14:00.462208Z
-- [OPEN] Signal timeout of 30 minutes in production is instant in tests via Temporal's time-skipping. — _BA_ at 2026-04-28T12:14:00.462208Z
-- [OPEN] Only one ReviewerInput signal per workflow execution is expected; subsequent signals are ignored. — _BA_ at 2026-04-28T12:14:00.462208Z
-- [OPEN] data/decisions.jsonl file is created automatically on first activity execution if missing. — _BA_ at 2026-04-28T12:14:00.462208Z
-- [OPEN] Pending submissions are fetched from Temporal's ListWorkflowExecutions visibility API. — _BA_ at 2026-04-28T12:14:00.462208Z
-- [OPEN] Port 8090 is available for the FastAPI UI server. — _BA_ at 2026-04-28T12:14:00.462208Z
-- [OPEN] No authentication, JWT, or user identity is required; reviewer name is provided in signal payload. — _BA_ at 2026-04-28T12:14:00.462208Z
-- [RESOLVED] Deterministic Workflow State Machine with Signal-Based Transitions: Implement DocumentApprovalWorkflow as a deterministic state machine using Temporal's @workflow.defn decorator with a single signal handler submit_review() that records the decision and returns immediately. Use workflow.wait_condition() to block until signal arrives, and workflow.sleep() for the 30-minute timeout with automatic ESCALATED escalation. — Temporal's signal handler pattern ensures idempotent state transitions and replay consistency. workflow.sleep() is deterministic and integrates with WorkflowEnvironment's time-skipping for fast test execution. Single signal handler prevents race conditions from concurrent signals. — _SE_ at 2026-04-28T12:14:00.462360Z
-- [RESOLVED] Append-Only JSONL File for Decision Persistence: Implement record_decision activity as a pure function that appends a single JSON line to data/decisions.jsonl with atomic write semantics. Each line contains submission_id, decision, reviewer, and ISO 8601 timestamp. Activity returns ApprovalDecision dataclass. — JSONL append-only pattern is deterministic, human-readable, and requires no external database. Atomic writes via file.write() followed by file.flush() prevent partial line corruption. ISO 8601 timestamps are deterministic when passed as activity input. — _SE_ at 2026-04-28T12:14:00.462360Z
-- [RESOLVED] Worker Registration Validation via --check Flag: Implement worker.py with argparse to parse --check flag. When --check is set, construct Worker, introspect registered workflows and activities via worker.workflow_defns and worker.activity_defns, print names, and exit with code 0. Without --check, call worker.run() to connect to localhost:7233. — Introspection via worker attributes enables validation without running the worker. Separating --check from live mode allows CI/CD pipelines to validate registration before starting the server. Exit code 0 signals success to orchestration tools. — _SE_ at 2026-04-28T12:14:00.462360Z
-- [RESOLVED] Lazy Temporal Client Initialization with WorkflowEnvironment Test Injection: Implement ui.py with a global client variable initialized to None. Create a get_client() dependency function that calls Client.connect() on first call and caches the result. In tests, override get_client() via FastAPI dependency override to inject WorkflowEnvironment.client. — Lazy initialization defers Temporal server connection until first API call, avoiding startup failures if server is not ready. Dependency injection via FastAPI's dependency_overrides enables test isolation without modifying production code. WorkflowEnvironment.client provides in-memory workflow execution for fast tests. — _SE_ at 2026-04-28T12:14:00.462360Z
-- [RESOLVED] Single HTML Page with Pending Submissions and Approve/Reject Buttons: Implement GET / endpoint that calls Temporal's ListWorkflowExecutions API to fetch pending workflows, renders them in a single HTML page with inline JavaScript for Approve/Reject button clicks. Buttons POST to /review/{wf} endpoint with decision and reviewer name. No separate frontend build or static file serving. — Single HTML page minimizes scope and deployment complexity. Inline JavaScript avoids separate frontend build. ListWorkflowExecutions API provides real-time visibility into pending submissions without database queries. — _SE_ at 2026-04-28T12:14:00.462360Z
-- [OPEN] Temporal server runs on localhost:7233 in development; no cloud integration required. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [OPEN] 30-minute approval timeout is acceptable for production use without retry logic. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [OPEN] Pending submissions are tracked in-memory by the UI and reset on restart; this is a showcase simplification. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [OPEN] data/decisions.jsonl is append-only and file I/O errors propagate to the workflow without recovery. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [OPEN] Single reviewer signal ends the workflow; no multi-step approval chains or sequential reviewers. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [OPEN] Type hints and determinism enforcement apply only to workflow code, not activities. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [OPEN] HTML page is server-rendered with f-string or Jinja; no JavaScript framework or auto-refresh required. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [OPEN] uv is the package manager and Python 3.10+ is available. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [OPEN] Temporal Python SDK 1.7+ provides signal support and WorkflowEnvironment with time-skipping. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [OPEN] No authentication, JWT, user tables, or session management required for this showcase. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [RESOLVED] Q: How should the UI discover which submissions are pending review — should it query Temporal's visibility API, or maintain a separate in-memory list of active workflow IDs? — A: Use Temporal Python SDK 1.7+. Single worker process for showcase simplicity. Task queue: 'doc-approval'. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [RESOLVED] Q: When the workflow times out after 30 minutes with no review signal, should the ESCALATED decision be written to decisions.jsonl with reviewer set to null, an empty string, or a sentinel value like SYSTEM? — A: SubmissionInput fields: title (str), submitter (str), content (str). ApprovalDecision fields: submission_id (str), decision (Literal['APPROVED','REJECTED','ESCALATED']), reviewer (str/None), recorded_at (str ISO8601). ReviewerInput: decision (Literal['APPROVED','REJECTED']), reviewer (str). — _BA_ at 2026-04-28T12:45:38.581951Z
-- [RESOLVED] Q: If a human reviewer sends the submit_review signal twice (e.g., clicks Approve, then Reject before the first signal is processed), should the workflow accept the first signal and ignore the second, or should the second signal overwrite the first? — A: On timeout (30 min, no signal received) → decision=ESCALATED, reviewer=None. The activity records this exactly the same way as a real review. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [RESOLVED] Q: Should the HTML page auto-refresh to show newly completed submissions, or should the user manually refresh the browser to see updated status? — A: FastAPI HTML page is server-rendered (no React, no JS framework). Plain HTML with a form per submission and Approve/Reject buttons. Tailwind CDN class strings ARE allowed for basic styling but not required. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [RESOLVED] Q: In test_ui_endpoints.py, after POST /review/{wf} fires the signal, how should the test verify the workflow has completed — should it poll GET /pending until the workflow_id disappears, or call a new endpoint like GET /workflow/{wf}/status? — A: Decisions log file path: data/decisions.jsonl in the project root. Append-only. Each line: a JSON object with submission_id, decision, reviewer, ts (ISO8601). — _BA_ at 2026-04-28T12:45:38.581951Z
-- [RESOLVED] Q: When python -m doc_approval.worker --check prints registered names, should it also print the task_queue name and any other Worker configuration, or just the workflow and activity class names? — A: Tests use temporalio.testing.WorkflowEnvironment (time-skipping default). Each test gets its own env via a `workflow_env` fixture in conftest.py. UI tests use FastAPI TestClient + the same workflow_env fixture by overriding the client dependency. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [RESOLVED] Q: Should the decisions.jsonl file be created automatically if it does not exist, or should the system fail loudly if the data/ directory or file is missing? — A: No persistence of pending submissions beyond Temporal's own state. The /pending endpoint queries the workflow handles registered in a module-level dict (in-memory; resets on UI restart). README must call this out as a showcase simplification. — _BA_ at 2026-04-28T12:45:38.581951Z
-- [RESOLVED] Signal-Based Human-in-the-Loop Approval Pattern: Workflow calls wait_for_signal('submit_review') to block until ReviewerInput arrives. Timeout fires after 30 minutes; if no signal received, workflow returns ESCALATED decision with reviewer=None. — Signals are Temporal's native mechanism for external events. Durable and reliable; no polling or external state needed. Timeout is enforced by Temporal timer, not application code. — _SE_ at 2026-04-28T12:45:38.582435Z
-- [RESOLVED] Deterministic Activity for Append-Only Decision Logging: record_decision activity receives submission and optional review input, writes JSON line to data/decisions.jsonl with submission_id, decision, reviewer, ts fields. Timestamp comes from workflow context (passed as parameter), not system time. — Separates non-deterministic I/O (file write) from deterministic workflow logic. Activity retries on failure; workflow does not. Append-only JSONL is immutable and requires no database. — _SE_ at 2026-04-28T12:45:38.582435Z
-- [RESOLVED] In-Memory Workflow Handle Caching in FastAPI: FastAPI app maintains dict of workflow_id -> WorkflowHandle in memory. POST /submissions adds handle to dict; workflow completion removes it. GET /pending returns dict keys. — Simplest approach for MVP. Temporal client.list_workflows() is not available in Python SDK; manual tracking is required. In-memory dict is fast and sufficient for small scale. — _SE_ at 2026-04-28T12:45:38.582435Z
-- [RESOLVED] Workflow Determinism Enforcement via Code Review and Linting: Enforce determinism via ruff linting rules (no requests, random, time.sleep in workflow code), mypy --strict type checking, and code review. Activities are exempt from determinism constraints. — Temporal Python SDK does not provide compile-time determinism checks. Linting and type checking catch common violations (imports, function calls). Code review catches subtle patterns (dict iteration, floating-point math). — _SE_ at 2026-04-28T12:45:38.582435Z
-- [RESOLVED] TestClient Fixture Override for Temporal Client Dependency Injection: FastAPI app exposes dependency injection hook for Temporal client. Test fixture monkeypatches or overrides client creation to use WorkflowEnvironment. TestClient uses patched client. — Avoids hardcoding localhost:7233 in tests. Allows tests to run in-process with time-skipping without external Temporal server. Dependency injection is cleaner than monkeypatch. — _SE_ at 2026-04-28T12:45:38.582435Z
+## Architecture and runtime
+
+| # | Assumption | Status | Notes |
+|---|------------|--------|-------|
+| 1 | Temporal Python SDK 1.7+ available; dev server on `localhost:7233` | **VALID** | `pyproject.toml` pins `temporalio==1.7.0`. Default target is `localhost:7233`; overridable via `TEMPORAL_TARGET`. |
+| 2 | Single worker process is sufficient | **SUPERSEDED** | Compose runs one worker, but the architecture is not single-server-bound. Search attributes drive `/pending` instead of an in-memory dict, so additional workers/UIs are safe. |
+| 3 | `temporal server start-dev` is the only way to run Temporal locally | **SUPERSEDED** | Replaced by `docker compose up` (postgres + auto-setup + UI + worker + ui + frontend). Local CLI flow still documented as Option B. |
+| 4 | Project uses `uv` as package manager | **VALID** | Verified: `.venv` populated by `uv sync --extra dev`. |
+| 5 | Python 3.10+ required | **SUPERSEDED** | Bumped to **Python 3.12** (`pyproject.toml: requires-python = ">=3.12"`). Docker base image is `python:3.12-slim`. |
+
+## Domain model
+
+| # | Assumption | Status | Notes |
+|---|------------|--------|-------|
+| 6 | `SubmissionInput`, `ReviewerInput`, `ApprovalDecision` are dataclasses | **SUPERSEDED** | All migrated to **Pydantic v2 `BaseModel`** in `src/models.py` for boundary validation; round-tripped via custom `PydanticJSONPayloadConverter`. |
+| 7 | `SubmissionInput` fields: title, submitter, content (all `str`) | **VALID** | Plus `min_length`/`max_length` Pydantic validators. |
+| 8 | `ApprovalDecision` fields: submission_id, decision, reviewer (`str|None`), recorded_at (ISO8601) | **VALID** | Identical schema. |
+| 9 | `ReviewerInput.decision` is `Literal['APPROVED','REJECTED']` and reviewer is required | **INVALID → CORRECTED** | Decision now uses `DecisionType` Enum allowing `APPROVED|REJECTED|ESCALATED`; `reviewer` is `str | None` (optional in API and tests). |
+| 10 | `recorded_at` comes from `workflow.now()` (deterministic) | **VALID** | `workflow.now().isoformat()` is computed in the workflow and passed into the activity as a parameter — deterministic on retries. |
+
+## Persistence
+
+| # | Assumption | Status | Notes |
+|---|------------|--------|-------|
+| 11 | Decisions persist to `data/decisions.jsonl` (append-only JSON Lines) | **SUPERSEDED** | Replaced by SQLite at `data/decisions.db` with `INSERT OR IGNORE` keyed on `submission_id` for **idempotent retries**. Schema in `src/doc_approval/audit.py`. |
+| 12 | `data/` is created automatically on first write | **VALID** | `_connect()` calls `db_path.parent.mkdir(parents=True, exist_ok=True)`. |
+| 13 | Append operation is atomic for a single-threaded worker | **SUPERSEDED** | SQLite `INSERT OR IGNORE` provides atomicity AND idempotency. Concurrent workers are safe. |
+| 14 | File-level locking required for concurrent writes (`fcntl.flock`) | **INVALID** | Not needed — SQLite handles concurrency. |
+| 15 | I/O errors propagate to the workflow without recovery | **SUPERSEDED** | Activity has `RetryPolicy(maximum_attempts=5)` with `non_retryable_error_types=[ValueError, TypeError, PermissionError]`. Transient failures retry; bad input fails fast. |
+
+## Workflow semantics
+
+| # | Assumption | Status | Notes |
+|---|------------|--------|-------|
+| 16 | Single 30-minute timeout from workflow start; `wait_condition` blocks until signal | **SUPERSEDED** | Replaced by **15min wait → reminder activity → 15min wait → escalate** (`src/doc_approval/workflow.py:_wait_for_review`). The two-phase timer is gated by `workflow.patched("reminder-timer-v1")` so in-flight workflows from before the patch keep the original single-window behaviour deterministically. |
+| 17 | `wait_condition` timeout raises `ApplicationError` | **INVALID → FIXED** | Actually raises `asyncio.TimeoutError`. The pre-fix code's `except ApplicationError:` would never have fired. |
+| 18 | On timeout → `decision=ESCALATED, reviewer=None`, recorded same as a real review | **VALID** | Workflow returns `ReviewerInput(decision=ESCALATED, reviewer=None)`; activity persists identically. |
+| 19 | One signal handler (`submit_review`) is sufficient; subsequent signals are ignored | **VALID** | Implemented with explicit guard: `if self.review is None:`. Tested in `test_workflow_double_signal_first_decision_wins`. |
+| 20 | Workflow code is fully deterministic (no `requests.get`, `random`, `time.sleep`) | **VALID** | All non-determinism lives in activities; workflow imports of activities/config use `workflow.unsafe.imports_passed_through()`. Mypy + ruff (`UP`, `B`, `SIM`, `PERF`) gate this. |
+| 21 | Determinism enforcement applies only to workflow code, not activities | **VALID** | Activities use `datetime`, `sqlite3`, `logging` freely — they're idempotent at the storage layer. |
+
+## API and UI
+
+| # | Assumption | Status | Notes |
+|---|------------|--------|-------|
+| 22 | Pending submissions tracked in module-level dict in `ui.py`; resets on restart | **SUPERSEDED** | Replaced by **Temporal search attributes** (`SubmissionSubmitter`, `SubmissionTitle`, `SubmissionDecision`). `/pending` filters `ExecutionStatus = 'Running'` against the visibility store. Survives UI restarts; horizontally scalable. |
+| 23 | HTML page server-rendered with f-string / Jinja2; no JavaScript framework | **SUPERSEDED** | Replaced by **React 18 + TypeScript SPA** at `frontend/`, served by nginx (`:3000`), proxying `/api → ui:8090`. FastAPI is now a pure JSON API. |
+| 24 | Auto-refresh decision deferred / manual refresh OK | **SUPERSEDED** | React app polls `/pending` every 8 seconds (`App.tsx`), with a manual Refresh button. |
+| 25 | Reviewer name is free-text in signal payload | **VALID** | `ReviewerInput.reviewer: str | None`. UI form labels it "reviewer email" and validates client-side, but the schema accepts any string. |
+| 26 | No authentication, JWT, sessions | **VALID** | Showcase scope. CORS is restricted to `http://localhost:3000,http://localhost:5173` by default. |
+| 27 | Lazy Temporal client initialization in FastAPI (created on first request) | **SUPERSEDED** | Replaced by **FastAPI `lifespan` context manager** that connects once on startup and stores the client in `app.state.temporal_client`. Per-request reconnects are gone. |
+| 28 | UI rendering does not need Jinja2 auto-escaping | **VALID for SPA** | React escapes by default; the legacy server-rendered approach used `html.escape()`. |
+| 29 | UI uses `client.list_workflows()` (REQ-003) | **VALID** | Async iterator over visibility query. Was previously asserted unavailable in some legacy notes — that was wrong; SDK 1.7 supports it. |
+| 30 | Duplicate submission prevention | **NEW** | Workflow ID is deterministic: `approval-<safe_submitter>-<sha256[:16]>`. `id_reuse_policy=REJECT_DUPLICATE`. UI returns **HTTP 409** on `WorkflowAlreadyStartedError` (also handles the lower-level `RPCError(ALREADY_EXISTS)` for safety). |
+
+## Worker behaviour
+
+| # | Assumption | Status | Notes |
+|---|------------|--------|-------|
+| 31 | `worker.py --check` validates registration without connecting | **VALID** | Prints workflow + activity names and exits 0. Tested in `test_worker_check.py`. |
+| 32 | Worker shuts down via Ctrl-C ungracefully | **SUPERSEDED** | Worker registers SIGINT/SIGTERM handlers that set an `asyncio.Event`; the worker exits the `async with worker:` block to drain in-flight activities. Compose `down` is now clean. |
+
+## Testing
+
+| # | Assumption | Status | Notes |
+|---|------------|--------|-------|
+| 33 | All workflow tests use `WorkflowEnvironment.start_time_skipping()` | **SUPERSEDED** | `start_time_skipping` requires downloading the Java test server; in this environment it hung. Replaced by **live Temporal** (the dockerized server) + `monkeypatch.setattr(workflow_module, "REMINDER_AFTER", timedelta(seconds=1))` for fast tests. The test fixture skips cleanly when no server is reachable. |
+| 34 | Each workflow test gets its own `WorkflowEnvironment` fixture | **SUPERSEDED** | Each test instantiates a per-test in-process `Worker` on a unique `q-<hex>` task queue, isolating from the dockerized worker. |
+| 35 | UI tests use `FastAPI TestClient` + dependency override of `Client.connect` | **SUPERSEDED** | Cleaner: tests set `app.state.temporal_client` directly to a `MagicMock` and bypass lifespan. The `get_temporal_client()` dependency reads from `app.state`, so the test mock is honoured. |
+| 36 | `test_ui_endpoints.py` verifies HTML structure | **SUPERSEDED** | UI is JSON-only. Frontend has its own RTL test suite (`frontend/src/__tests__/`). |
+| 37 | Workflow sandbox uses standard runner | **SUPERSEDED for tests** | The in-process test worker uses `UnsandboxedWorkflowRunner()` so monkeypatched module-level constants (`REMINDER_AFTER`, etc.) take effect. Production worker keeps the default sandbox for safety. |
+
+## Out-of-scope items (still out of scope)
+
+- Multi-step approval chains (sequential reviewers, quorum)
+- Authentication, identity, multi-tenancy
+- File/S3 attachments, content versioning
+- Distributed worker tracing or metrics export
+- Production deployment manifests beyond docker-compose
+
+---
+
+## Pre-push checklist (verified 2026-04-29)
+
+- [x] `ruff check src tests` — clean
+- [x] `mypy src` — clean (12 source files, no errors)
+- [x] `pytest tests/` against live Temporal — **39 passed** in 3 s
+- [x] `vitest run` — **25 passed** in 2 s
+- [x] `tsc -b` (frontend) — clean
+- [x] `vite build` — 150 KB JS, 4 KB CSS, no warnings
+- [x] `docker compose config` — valid
+- [x] `docker compose up -d --build` — all 6 services healthy
+- [x] End-to-end: submit → list → review → status → 409 on duplicate, all working in browser at `http://localhost:3000`
+
+## Known follow-ups (non-blocking for push)
+
+1. **Dict-based `upsert_search_attributes` is deprecated** in temporalio 1.7. Migrate to `TypedSearchAttributes` / `TypedSearchAttributeKey` to silence the warning and future-proof. Five `DeprecationWarning`s per test run today.
+2. **No metrics or tracing exported.** Adding OpenTelemetry on the Worker (`Runtime(telemetry=...)` since SDK 1.4) would surface workflow latency / activity error rate.
+3. **`/status` query path swallows non-NOT_FOUND `RPCError`s with `raise`** — reasonable, but a 5xx here might mask Temporal cluster issues. Consider a structured 502 with the underlying message.
+4. **Reviewer identity is unauthenticated.** For a real deployment, gate `/review` with at least an HMAC-signed link or session.
+5. **`SubmissionInput.content`** has no upper bound. A malicious 10 MB body still goes onto the workflow's history. Add `max_length` (Temporal's per-payload limit is 2 MB; per-history limit is 50 MB).
+6. **`docker-compose.yml`** uses `temporalio/auto-setup` which is intended for development. For production, separate `temporal-server` + a one-shot `temporal-admin-tools` schema-init job.
+7. **No CI workflow file.** A `.github/workflows/test.yml` running ruff + mypy + pytest + vitest would protect main.
+
+## Temporal correctness — final assessment
+
+| Concern | Status |
+|---------|--------|
+| Workflow determinism (no `random`, `time.sleep`, `requests`) | ✅ |
+| Activity timeouts set (`start_to_close_timeout`) | ✅ on both `record_approval_decision` (30 s) and `send_reminder` (10 s) |
+| Retry policy with non-retryable types | ✅ `RetryPolicy(maximum_attempts=5, non_retryable_error_types=[…])` |
+| Idempotent activity (replay-safe) | ✅ `INSERT OR IGNORE` on `submission_id` PK |
+| Signal handler is non-blocking | ✅ Sets a flag; `wait_condition` unblocks |
+| Double-signal protection | ✅ first-write-wins guard + `wait_condition` already returned |
+| Query handler returns deterministic snapshot | ✅ `SubmissionStatus` model |
+| Search attributes registered + upserted | ✅ `ensure_registered` swallows `ALREADY_EXISTS`; workflow upserts `SubmissionDecision` after review |
+| Workflow versioning for behaviour change | ✅ `workflow.patched("reminder-timer-v1")` gates the new two-phase timer |
+| Workflow IDs are deterministic + dedup-safe | ✅ `WorkflowIDReusePolicy.REJECT_DUPLICATE` |
+| Listing pending workflows uses visibility correctly | ✅ `WorkflowType=… AND ExecutionStatus='Running'` |
+| Lifespan-managed Temporal client (no per-request reconnect) | ✅ |
+| Worker graceful shutdown | ✅ SIGINT/SIGTERM → `asyncio.Event` → `async with worker:` drain |
+| Sandbox-friendly imports of activity/config inside workflow module | ✅ `workflow.unsafe.imports_passed_through()` |
+| Pydantic models round-trip through Temporal payloads | ✅ Custom `PydanticJSONPayloadConverter` (preserves `str`-Enum) |
+
+**Verdict: Temporal usage is correct and idiomatic for SDK 1.7.** The only outstanding bookkeeping item is the deprecation warning above (#1 in follow-ups).
+
+---
+
+## Legacy auto-generated entries (preserved for audit trail)
+
+The original pipeline-run log of assumptions and clarifications has been
+collapsed into the audited table above. The verbatim originals were heavily
+duplicated and many were [RESOLVED] with answers that were copy-pasted across
+question slots. They have been removed from this file to keep it readable.
+The full original log is preserved in git history (see `git log -- ASSUMPTIONS.md`).

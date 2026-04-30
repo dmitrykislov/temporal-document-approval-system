@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
+
+from pydantic import BaseModel, Field
 
 
 class DecisionType(str, Enum):
@@ -11,22 +11,44 @@ class DecisionType(str, Enum):
     ESCALATED = "ESCALATED"
 
 
-@dataclass(frozen=True)
-class SubmissionInput:
-    title: str
-    submitter: str
-    content: str
+class SubmissionInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    submitter: str = Field(min_length=3, max_length=200)
+    content: str = Field(min_length=1)
 
 
-@dataclass(frozen=True)
-class ReviewerInput:
+class ReviewerInput(BaseModel):
     decision: DecisionType
-    reviewer: Optional[str]
+    reviewer: str | None = None
 
 
-@dataclass(frozen=True)
-class ApprovalDecision:
+class ApprovalDecision(BaseModel):
     submission_id: str
     decision: DecisionType
-    reviewer: Optional[str]
-    ts: str
+    reviewer: str | None = None
+    recorded_at: str
+
+
+class SubmissionStatus(BaseModel):
+    submission_id: str
+    title: str
+    submitter: str
+    review_received: bool
+    decision: DecisionType | None = None
+    reviewer: str | None = None
+
+
+class PendingSubmission(BaseModel):
+    workflow_id: str
+    title: str | None = None
+    submitter: str | None = None
+    started_at: str | None = None
+
+
+class DecisionRecord(BaseModel):
+    submission_id: str
+    title: str
+    submitter: str
+    decision: DecisionType
+    reviewer: str | None = None
+    recorded_at: str
