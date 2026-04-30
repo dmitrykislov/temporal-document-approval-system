@@ -1,5 +1,11 @@
 # Document Approval Workflow — Temporal + FastAPI + React
 
+[![CI](https://github.com/transaero/temporal-document-approval-system/actions/workflows/ci.yml/badge.svg)](https://github.com/transaero/temporal-document-approval-system/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
+[![React 18](https://img.shields.io/badge/react-18-blue.svg)](https://react.dev/)
+[![Temporal 1.7](https://img.shields.io/badge/temporal-1.7-orange.svg)](https://temporal.io/)
+
 A production-shaped Human-In-The-Loop approval system. Documents are submitted
 through a React UI, durably orchestrated by a Temporal workflow with reminders,
 escalations, idempotent audit storage, and signal-driven decisions, then served

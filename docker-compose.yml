@@ -4,6 +4,9 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: doc-approval-postgres
+    # Dev-only credentials. Postgres is on a private docker network and not
+    # published to the host. Override via env or a .env file before any
+    # production-like deployment.
     environment:
       POSTGRES_USER: temporal
       POSTGRES_PASSWORD: temporal

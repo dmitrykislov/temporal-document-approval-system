@@ -37,10 +37,17 @@ logs/
 __pycache__/
 *.pyc
 .venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.benchmarks/
+
+# Frontend
+node_modules/
+frontend/dist/
 
 # Runtime data
 data/
-
 logs/
 
 # Docker volumes (just in case bind-mounted)
